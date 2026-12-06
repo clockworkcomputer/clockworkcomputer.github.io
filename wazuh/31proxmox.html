@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="https://blogger.googleusercontent.com/img/a/AVvXsEjuquj9lFaN9zfg8H5FofNIUKAHWWRiOUbDhHragpU14TfF6RYKxb5w62mfAClxDkDrzCMAilRatibcoWFbuqMnXMBh30p_sfbxp4D2gUny70NbjyHLrs42VXeBB4Qtc8NovIS_DqIU5iq3dMMx1TuNZkW70MeW8Ryemwk_tDv6iKZi9ngKfaskUG1yCWo=s1600"/>
+  <title>Integración de Proxmox VE con Wazuh SIEM</title>
+  <style>
+    :root {
+      --bg: #060606;
+      --panel: #111111;
+      --panel-2: #1a1a1a;
+      --text: #f5f5f5;
+      --muted: #b9b9b9;
+      --accent: #ff7a00;
+      --accent-2: #ff9a3d;
+      --border: #2b2b2b;
+      --code: #050505;
+      --success: #24b36b;
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #050505 0%, #0a0a0a 100%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      width: min(1100px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    header {
+      padding: 48px 0 28px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      background:
+        radial-gradient(circle at top right, rgba(255,122,0,.16), transparent 30%),
+        radial-gradient(circle at top left, rgba(255,154,61,.10), transparent 20%),
+        linear-gradient(180deg, #080808 0%, #101010 100%);
+      z-index: 20;
+    }
+
+    .header-inner {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    .header-brand {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex: 1 1 720px;
+    }
+
+    .channel-logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 18px;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.08);
+      box-shadow: var(--shadow);
+      background: rgba(255,255,255,.03);
+      flex: 0 0 auto;
+    }
+
+    .channel-logo img {
+      display: block;
+      width: 200px;
+      height: auto;
+      object-fit: contain;
+    }
+
+    h1 {
+      font-size: clamp(1.8rem, 3vw, 3rem);
+      margin: 0;
+      line-height: 1.15;
+      color: var(--accent);
+    }
+
+    .brand {
+      margin-top: 8px;
+      font-weight: 700;
+      letter-spacing: .4px;
+      color: var(--accent-2);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin: 10px 0 0;
+      max-width: 850px;
+    }
+
+    main { padding: 28px 0 64px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .toc {
+      position: sticky;
+      top: 20px;
+      width: 260px;
+      background: rgba(17,17,17,.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin: 0;
+    }
+
+    .toc h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+
+    .toc a {
+      display: block;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 8px 10px;
+      border-radius: 10px;
+      transition: background .15s ease, color .15s ease;
+      font-size: .95rem;
+    }
+
+    .toc a:hover {
+      color: var(--text);
+      background: rgba(255,122,0,.08);
+    }
+
+    .content {
+      display: grid;
+      gap: 18px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(17,17,17,.97), rgba(12,12,12,.97));
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h2 {
+      margin-top: 0;
+      font-size: 1.5rem;
+      color: var(--accent);
+    }
+
+    .card h3 {
+      margin-bottom: 10px;
+      margin-top: 22px;
+      font-size: 1.08rem;
+      color: #ffd1a8;
+    }
+
+    .muted { color: var(--muted); }
+    ul, ol { margin-top: 10px; padding-left: 20px; }
+    li + li { margin-top: 6px; }
+
+    .note {
+      background: rgba(255,122,0,.08);
+      border: 1px solid rgba(255,122,0,.22);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: #ffe2c4;
+      margin-top: 14px;
+    }
+
+    .ok {
+      background: rgba(36,179,107,.10);
+      border: 1px solid rgba(36,179,107,.28);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: #d8ffe8;
+      margin-top: 14px;
+    }
+
+    .cmd {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      background: var(--code);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .cmd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.03);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+
+    .cmd-title {
+      font-size: .92rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .copy-btn {
+      border: 1px solid #6a3408;
+      background: linear-gradient(180deg, #ff7a00, #d76200);
+      color: #111;
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: .9rem;
+      font-weight: 800;
+      transition: .15s ease;
+    }
+
+    .copy-btn:hover { filter: brightness(1.06); }
+    .copy-btn.copied {
+      background: rgba(36,179,107,.18);
+      border-color: rgba(36,179,107,.45);
+      color: #d7ffe8;
+    }
+
+    pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: .94rem;
+      color: #ffbf85;
+    }
+
+    code.inline {
+      background: rgba(255,255,255,.06);
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .92em;
+      color: #ffd2aa;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: .95rem;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(255,255,255,.04);
+      color: #ffd1a8;
+    }
+
+    footer {
+      margin-top: 24px;
+      color: var(--muted);
+      text-align: center;
+      font-size: .95rem;
+    }
+
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container header-inner">
+    <div class="header-brand">
+      <a class="channel-logo" href="https://www.youtube.com/c/ClockworkComputerIP" target="_blank" rel="noopener noreferrer" aria-label="Clockwork Computer">
+        <img src="https://blogger.googleusercontent.com/img/a/AVvXsEjuquj9lFaN9zfg8H5FofNIUKAHWWRiOUbDhHragpU14TfF6RYKxb5w62mfAClxDkDrzCMAilRatibcoWFbuqMnXMBh30p_sfbxp4D2gUny70NbjyHLrs42VXeBB4Qtc8NovIS_DqIU5iq3dMMx1TuNZkW70MeW8Ryemwk_tDv6iKZi9ngKfaskUG1yCWo=s1600" alt="Clockwork Computer"/>
+      </a>
+      <div>
+        <h1>Integración de Proxmox VE con Wazuh SIEM</h1>
+        <div class="brand">Agente en el hipervisor + detección nativa de accesos fallidos y fuerza bruta</div>
+        <p class="subtitle">Guía técnica para instalar el agente de Wazuh en un nodo Proxmox VE 9 desde el asistente del Dashboard, con los dos ajustes que necesita el hipervisor, y comprobar que Wazuh detecta los accesos fallidos a la interfaz web y los ataques de fuerza bruta con su ruleset nativo.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="container layout">
+    <aside class="toc">
+      <h2>Contenido</h2>
+      <a href="#introduccion">1. Introducción</a>
+      <a href="#variables">2. Variables de esta guía</a>
+      <a href="#arquitectura">3. Arquitectura y flujo</a>
+      <a href="#requisitos">4. Requisitos</a>
+      <a href="#paso-1">5. Crear el grupo de agentes</a>
+      <a href="#paso-2">6. Desplegar el agente desde el Dashboard</a>
+      <a href="#paso-3">7. Verificar la conexión del agente</a>
+      <a href="#paso-4">8. Cómo llegan los logs de Proxmox</a>
+      <a href="#paso-5">9. Primera alerta: accesos fallidos</a>
+      <a href="#paso-6">10. Alerta de fuerza bruta</a>
+      <a href="#paso-7">11. Tabla de reglas relevantes</a>
+      <a href="#errores">12. Errores comunes</a>
+      <a href="#produccion">13. Notas de ampliación</a>
+    </aside>
+
+    <div class="content">
+      <section class="card" id="introduccion">
+        <h2>1. Introducción</h2>
+        <p>Esta guía integra un nodo <strong>Proxmox VE 9</strong> con <strong>Wazuh SIEM</strong> instalando el agente de Wazuh directamente en el hipervisor. Proxmox está basado en Debian 13, y el agente de Wazuh 4.14 ya da soporte oficial a esa versión.</p>
+        <p>Como en la integración de Windows Defender, aquí no hace falta construir un decoder ni un conjunto de reglas propio. Wazuh trae de fábrica el decoder <code class="inline">pvedaemon</code> (<code class="inline">0440-proxmox-ve_decoders.xml</code>) y las reglas del grupo <code class="inline">proxmox-ve</code> (<code class="inline">0495-proxmox-ve_rules.xml</code>), que detectan los inicios de sesión fallidos y correctos en la interfaz web y los ataques de fuerza bruta.</p>
+        <div class="note">El valor añadido de esta guía está en dos puntos que dan problemas en la práctica: el comando que genera el asistente del Dashboard <strong>no funciona tal cual en Proxmox</strong> y hay que hacerle dos cambios, y conviene saber de dónde salen los logs del hipervisor para comprobar la detección de extremo a extremo.</div>
+      </section>
+
+      <section class="card" id="variables">
+        <h2>2. Variables de esta guía</h2>
+        <p>Todos los bloques de configuración usan los siguientes marcadores en <strong>MAYÚSCULAS</strong>. Sustitúyelos por los valores reales de tu entorno. La última columna indica los valores usados en el laboratorio del vídeo.</p>
+        <table>
+          <thead>
+            <tr><th>Marcador</th><th>Qué es</th><th>Dónde se obtiene</th><th>Laboratorio</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code class="inline">IP_WAZUH_MANAGER</code></td><td>IP del servidor donde corre el Wazuh Manager</td><td>La interfaz de red de ese servidor</td><td>192.168.30.2</td></tr>
+            <tr><td><code class="inline">IP_PROXMOX</code></td><td>IP de gestión del nodo Proxmox</td><td>La que se definió en el instalador de Proxmox</td><td>192.168.30.253</td></tr>
+            <tr><td><code class="inline">NOMBRE_AGENTE_PROXMOX</code></td><td>Nombre del agente instalado en el nodo</td><td>Se define en el asistente de despliegue</td><td>proxmox</td></tr>
+            <tr><td><code class="inline">NOMBRE_GRUPO_PROXMOX</code></td><td>Grupo de agentes de los nodos Proxmox</td><td>Se crea en Agents management &gt; Groups</td><td>proxmox</td></tr>
+            <tr><td><code class="inline">VERSION_AGENTE</code></td><td>Versión del paquete del agente</td><td>La pone el asistente; coincide con la del manager</td><td>4.14.11</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card" id="arquitectura">
+        <h2>3. Arquitectura y flujo</h2>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Resumen visual</div>
+            <button class="copy-btn" data-copy-target="cmd-arch">Copiar</button>
+          </div>
+          <pre id="cmd-arch">[NAVEGADOR O ATACANTE]
+  Inicio de sesión en https://IP_PROXMOX:8006
+        |
+        v
+[PROXMOX VE]   IP_PROXMOX
+  pveproxy (8006) recibe el login
+  pvedaemon valida el usuario y escribe el resultado en journald
+        |
+        v
+[WAZUH AGENT]   NOMBRE_AGENTE_PROXMOX
+  localfile journald (incluido por defecto en Debian 13)
+        |   TCP 1514 (eventos) / TCP 1515 (registro)
+        v
+[WAZUH MANAGER]   IP_WAZUH_MANAGER
+  Decoder pvedaemon (0440-proxmox-ve_decoders.xml)
+  Reglas 87200-87203 (0495-proxmox-ve_rules.xml)
+        |
+        v
+[WAZUH INDEXER]   (almacena las alertas)
+        |
+        v
+[WAZUH DASHBOARD]
+  Threat hunting: rule.groups: proxmox-ve</pre>
+        </div>
+        <p>El agente se instala en el <strong>host</strong>, no en las máquinas virtuales. Desde ahí ve lo que ocurre en el hipervisor: inicios de sesión en la web, SSH, paquetes, puertos y configuración del sistema. Lo que pasa dentro de cada VM necesita su propio agente.</p>
+        <div class="note">Buena práctica: el servidor de Wazuh está <strong>fuera</strong> del Proxmox que vigila. Si el SIEM fuese una VM de ese mismo Proxmox, una caída del host o un atacante con root en el hipervisor se llevaría por delante también el sistema que tenía que avisar.</div>
+      </section>
+
+      <section class="card" id="requisitos">
+        <h2>4. Requisitos</h2>
+        <ul>
+          <li>Nodo Proxmox VE 9.x (Debian 13) con acceso a la interfaz web y a una consola de root (<strong>Datacenter &rarr; nodo &rarr; &gt;_ Shell</strong> o SSH).</li>
+          <li>Wazuh 4.14.x instalado y en ejecución (manager, indexer y dashboard).</li>
+          <li>Conectividad del nodo Proxmox hacia <code class="inline">IP_WAZUH_MANAGER</code> por los puertos TCP 1514 y 1515.</li>
+          <li>Salida a Internet desde el nodo para descargar el paquete del agente y sus dependencias.</li>
+        </ul>
+      </section>
+
+      <section class="card" id="paso-1">
+        <h2>5. Crear el grupo de agentes</h2>
+        <p>Crea el grupo <strong>antes</strong> de desplegar el agente. Si el asistente indica un grupo que no existe, el registro del agente falla.</p>
+        <ol>
+          <li>Menú &rarr; <strong>Agents management &rarr; Groups</strong></li>
+          <li><strong>Add new group</strong> &rarr; nombre <code class="inline">NOMBRE_GRUPO_PROXMOX</code></li>
+        </ol>
+        <p>Alternativa desde la consola del manager:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Crear el grupo por consola</div>
+            <button class="copy-btn" data-copy-target="cmd-1">Copiar</button>
+          </div>
+          <pre id="cmd-1">sudo /var/ossec/bin/agent_groups -a -g NOMBRE_GRUPO_PROXMOX -q</pre>
+        </div>
+        <div class="note">Buena práctica: usa un grupo propio para los nodos Proxmox y no el grupo <code class="inline">default</code>. La configuración que añadas más adelante (FIM, respuesta activa) irá al grupo y la heredará cualquier nodo nuevo del clúster, sin llegar a las máquinas virtuales.</div>
+      </section>
+
+      <section class="card" id="paso-2">
+        <h2>6. Desplegar el agente desde el Dashboard</h2>
+        <ol>
+          <li>Menú &rarr; <strong>Agents management &rarr; Summary &rarr; Deploy new agent</strong></li>
+          <li>Paquete: <strong>LINUX &rarr; DEB amd64</strong></li>
+          <li>Server address: <code class="inline">IP_WAZUH_MANAGER</code></li>
+          <li>Agent name: <code class="inline">NOMBRE_AGENTE_PROXMOX</code> &middot; Group: <code class="inline">NOMBRE_GRUPO_PROXMOX</code></li>
+          <li>Copia el comando que genera el asistente</li>
+        </ol>
+        <div class="note">DEB <strong>amd64</strong>, no aarch64: aarch64 es para procesadores ARM (Raspberry Pi, Mac con chip Apple, AWS Graviton). Proxmox VE solo publica su ISO para amd64. Puedes confirmarlo en el nodo:</div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comprobar la arquitectura del nodo</div>
+            <button class="copy-btn" data-copy-target="cmd-2">Copiar</button>
+          </div>
+          <pre id="cmd-2">dpkg --print-architecture</pre>
+        </div>
+        <p>El asistente genera un comando como este:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comando que genera el asistente (no funciona tal cual en Proxmox)</div>
+            <button class="copy-btn" data-copy-target="cmd-3">Copiar</button>
+          </div>
+          <pre id="cmd-3">wget https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_VERSION_AGENTE-1_amd64.deb &amp;&amp; sudo WAZUH_MANAGER='IP_WAZUH_MANAGER' WAZUH_AGENT_GROUP='NOMBRE_GRUPO_PROXMOX' WAZUH_AGENT_NAME='NOMBRE_AGENTE_PROXMOX' dpkg -i ./wazuh-agent_VERSION_AGENTE-1_amd64.deb</pre>
+        </div>
+        <p>En Proxmox hay que hacerle <strong>dos cambios</strong>:</p>
+        <ol>
+          <li><strong>Quitar <code class="inline">sudo</code>.</strong> En Proxmox se trabaja directamente como root y el instalador no incluye <code class="inline">sudo</code>. Si se deja, el comando falla con <code class="inline">sudo: command not found</code>.</li>
+          <li><strong>Cambiar <code class="inline">dpkg -i</code> por <code class="inline">apt install -y</code>.</strong> <code class="inline">dpkg</code> instala solo el paquete que le das y no resuelve dependencias. El agente necesita <code class="inline">lsb-release</code>, que Proxmox, como Debian mínimo, no trae. <code class="inline">apt</code> instala el paquete y descarga de los repositorios las dependencias que falten.</li>
+        </ol>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comando adaptado a Proxmox (en la consola del nodo)</div>
+            <button class="copy-btn" data-copy-target="cmd-4">Copiar</button>
+          </div>
+          <pre id="cmd-4">cd /tmp
+wget https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_VERSION_AGENTE-1_amd64.deb &amp;&amp; WAZUH_MANAGER='IP_WAZUH_MANAGER' WAZUH_AGENT_GROUP='NOMBRE_GRUPO_PROXMOX' WAZUH_AGENT_NAME='NOMBRE_AGENTE_PROXMOX' apt install -y ./wazuh-agent_VERSION_AGENTE-1_amd64.deb</pre>
+        </div>
+        <div class="note">Trampa real y actual: no copies la URL con una versión fija de una guía. Copia siempre el comando que te genera <strong>tu</strong> asistente, que lleva la versión de tu manager, y aplícale solo los dos cambios. El agente nunca debe ser más nuevo que el manager.</div>
+        <div class="note">El <code class="inline">cd /tmp</code> evita un aviso de <code class="inline">apt</code> al instalar un <code class="inline">.deb</code> desde <code class="inline">/root</code>: <code class="inline">Notice: Download is performed unsandboxed as root...</code>. Es inofensivo, pero queda más limpio.</div>
+        <p>El último paso del asistente, el de arrancar el agente, también lleva <code class="inline">sudo</code>. Quítalo igual:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Arrancar el agente</div>
+            <button class="copy-btn" data-copy-target="cmd-5">Copiar</button>
+          </div>
+          <pre id="cmd-5">systemctl daemon-reload
+systemctl enable wazuh-agent
+systemctl start wazuh-agent</pre>
+        </div>
+        <div class="note">Buena práctica: se instala el <code class="inline">.deb</code> suelto en lugar de añadir el repositorio de Wazuh al nodo. Así el hipervisor sigue solo con sus repositorios y un <code class="inline">apt full-upgrade</code> de Proxmox nunca sube el agente por encima de la versión del manager.</div>
+        <div class="note">Buen detalle para el vídeo: lanza primero el comando con <code class="inline">dpkg -i</code> para que se vea el error <code class="inline">wazuh-agent depends on lsb-release</code>, y después el bueno con <code class="inline">apt</code>. Así se entiende por qué se hace el cambio.</div>
+      </section>
+
+      <section class="card" id="paso-3">
+        <h2>7. Verificar la conexión del agente</h2>
+        <h3>a) En el nodo Proxmox</h3>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Estado del servicio y conexión con el manager</div>
+            <button class="copy-btn" data-copy-target="cmd-6">Copiar</button>
+          </div>
+          <pre id="cmd-6">systemctl is-active wazuh-agent
+grep -E "Connected to the server|ERROR" /var/ossec/logs/ossec.log | tail -n 5</pre>
+        </div>
+        <p>Debe devolver <code class="inline">active</code> y una línea <code class="inline">Connected to the server ([IP_WAZUH_MANAGER]:1514/tcp)</code>.</p>
+        <h3>b) En el Wazuh Manager</h3>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Listar agentes y miembros del grupo</div>
+            <button class="copy-btn" data-copy-target="cmd-7">Copiar</button>
+          </div>
+          <pre id="cmd-7">sudo /var/ossec/bin/agent_control -l
+sudo /var/ossec/bin/agent_groups -l -g NOMBRE_GRUPO_PROXMOX</pre>
+        </div>
+        <p>El agente debe aparecer como <strong>Active</strong> y dentro del grupo. En el Dashboard se comprueba en <strong>Agents management &rarr; Summary</strong>.</p>
+        <div class="ok">Confirmado en pruebas: a los pocos segundos de conectarse, el agente ya envía la evaluación SCA del nodo con la política CIS Debian Linux 13, señal de que Wazuh ha reconocido correctamente el sistema operativo del hipervisor.</div>
+      </section>
+
+      <section class="card" id="paso-4">
+        <h2>8. Cómo llegan los logs de Proxmox</h2>
+        <p>Proxmox VE 9 no escribe en <code class="inline">/var/log/syslog</code>: sus servicios registran en <strong>journald</strong>. El agente de Wazuh 4.14 en Debian 13 ya incluye por defecto la lectura de journald, así que <strong>no hay que configurar nada</strong>. Compruébalo en el nodo:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comprobar la recogida de journald</div>
+            <button class="copy-btn" data-copy-target="cmd-8">Copiar</button>
+          </div>
+          <pre id="cmd-8">grep -B1 -A2 journald /var/ossec/etc/ossec.conf</pre>
+        </div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Salida esperada</div>
+            <button class="copy-btn" data-copy-target="cmd-9">Copiar</button>
+          </div>
+          <pre id="cmd-9">  &lt;localfile&gt;
+    &lt;log_format&gt;journald&lt;/log_format&gt;
+    &lt;location&gt;journald&lt;/location&gt;
+  &lt;/localfile&gt;</pre>
+        </div>
+        <div class="note">Trampa real y actual: no añadas un bloque journald con <code class="inline">&lt;filter&gt;</code> para «quedarte solo con lo de Proxmox». En cuanto un bloque journald lleva filtro, los bloques sin filtro dejan de aplicarse, y se perderían los eventos de SSH, PAM y del resto del sistema.</div>
+        <p>Los inicios de sesión en la web los registra <code class="inline">pvedaemon</code>. Para verlos en directo mientras se prueba:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Seguir los eventos de pvedaemon</div>
+            <button class="copy-btn" data-copy-target="cmd-10">Copiar</button>
+          </div>
+          <pre id="cmd-10">journalctl -t pvedaemon -f</pre>
+        </div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Formato real de los eventos</div>
+            <button class="copy-btn" data-copy-target="cmd-11">Copiar</button>
+          </div>
+          <pre id="cmd-11">pvedaemon[1238]: authentication failure; rhost=::ffff:192.168.30.1 user=root@pam msg=Authentication failure
+pvedaemon[1240]: authentication failure; rhost=::ffff:192.168.30.1 user=admin@pam msg=no such user ('admin@pam')
+pvedaemon[1239]: authentication failure; rhost=::ffff:192.168.30.1 user=root@pve msg=no such user ('root@pve')
+pvedaemon[1240]: &lt;root@pam&gt; successful auth for user 'root@pam'</pre>
+        </div>
+        <p>Cada fallo indica la IP de origen (<code class="inline">rhost</code>), el usuario con su dominio de autenticación (<code class="inline">user</code>) y el motivo (<code class="inline">msg</code>).</p>
+        <h3>Probar una línea sin generar tráfico</h3>
+        <p>En <strong>Server management &rarr; Ruleset Test</strong>, pega una línea completa:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Línea de prueba para el Ruleset Test</div>
+            <button class="copy-btn" data-copy-target="cmd-12">Copiar</button>
+          </div>
+          <pre id="cmd-12">Dec 06 11:17:42 proxmox pvedaemon[1238]: authentication failure; rhost=::ffff:192.168.30.1 user=root@pam msg=Authentication failure</pre>
+        </div>
+        <div class="ok">Confirmado en pruebas: la fase 1 extrae <code class="inline">program_name: pvedaemon</code>; la fase 2 usa el decoder <code class="inline">pvedaemon</code> y extrae <code class="inline">srcip</code> y <code class="inline">dstuser</code>; la fase 3 dispara la regla <strong>87201</strong> (nivel 6, «Proxmox VE authentication failed»).</div>
+      </section>
+
+      <section class="card" id="paso-5">
+        <h2>9. Generar la primera alerta: accesos fallidos</h2>
+        <p>En <code class="inline">https://IP_PROXMOX:8006</code>, haz tres intentos de inicio de sesión fallidos:</p>
+        <ol>
+          <li>Usuario <code class="inline">root</code>, dominio <strong>Linux PAM</strong>, contraseña incorrecta.</li>
+          <li>Usuario <code class="inline">admin</code> (no existe), dominio <strong>Linux PAM</strong>.</li>
+          <li>Usuario <code class="inline">root</code>, dominio <strong>Proxmox VE authentication server</strong>.</li>
+        </ol>
+        <p>En el Dashboard, en <strong>Threat hunting</strong>, filtra por el grupo de reglas de Proxmox:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Filtro en Threat hunting</div>
+            <button class="copy-btn" data-copy-target="cmd-13">Copiar</button>
+          </div>
+          <pre id="cmd-13">rule.groups: proxmox-ve</pre>
+        </div>
+        <div class="ok">Confirmado en pruebas: cada intento genera una alerta <strong>87201</strong> con la IP de origen y el usuario. El intento con <code class="inline">root</code> en Linux PAM genera además las alertas genéricas <strong>5503</strong> («PAM: User login failed») y <strong>5557</strong> («unix_chkpwd: Password check failed»), porque esa contraseña se valida contra el sistema.</div>
+      </section>
+
+      <section class="card" id="paso-6">
+        <h2>10. Alerta de fuerza bruta</h2>
+        <p>La regla <strong>87202</strong> correlaciona los fallos: salta con <strong>8 inicios de sesión fallidos en 120 segundos desde la misma IP</strong>. Repite los fallos en la web hasta llegar a 8, o lanza este bucle desde PowerShell en tu equipo, que ataca la misma API que usa la interfaz web:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Generar 8 fallos de inicio de sesión (PowerShell)</div>
+            <button class="copy-btn" data-copy-target="cmd-14">Copiar</button>
+          </div>
+          <pre id="cmd-14">1..8 | ForEach-Object { curl.exe -sk -o NUL -w "%{http_code}`n" -d "username=root@pam&amp;password=incorrecta$_" https://IP_PROXMOX:8006/api2/json/access/ticket }</pre>
+        </div>
+        <p>Cada intento debe devolver <code class="inline">401</code>.</p>
+        <div class="note">No lances el bucle desde el propio servidor de Wazuh. Si más adelante se añade respuesta activa para bloquear la IP atacante, se bloquearía al propio manager.</div>
+        <p>Abre el detalle de la alerta y revisa estos campos:</p>
+        <table>
+          <thead><tr><th>Campo</th><th>Valor</th><th>Qué significa</th></tr></thead>
+          <tbody>
+            <tr><td><code class="inline">rule.id</code></td><td>87202</td><td>Proxmox VE brute force (multiple failed logins)</td></tr>
+            <tr><td><code class="inline">rule.level</code></td><td>10</td><td>Nivel alto: una sola alerta resume ocho eventos sueltos</td></tr>
+            <tr><td><code class="inline">rule.mitre.id</code></td><td>T1110</td><td>MITRE ATT&amp;CK: Brute Force</td></tr>
+            <tr><td><code class="inline">rule.frequency</code> / <code class="inline">rule.timeframe</code></td><td>8 / 120</td><td>Umbral de la correlación</td></tr>
+            <tr><td><code class="inline">data.srcip</code></td><td>::ffff:192.168.30.1</td><td>IP de origen del ataque</td></tr>
+          </tbody>
+        </table>
+        <div class="ok">Confirmado en pruebas: la alerta 87202 salta junto al último fallo de la serie.</div>
+        <div class="note">Buen detalle para el vídeo: <code class="inline">::ffff:192.168.30.1</code> es una dirección IPv4 escrita en formato IPv6. La interfaz web de Proxmox escucha en IPv4 e IPv6 a la vez, y por eso registra así las conexiones IPv4. Hay que tenerlo en cuenta si más adelante se usa esa IP para bloquear al atacante.</div>
+      </section>
+
+      <section class="card" id="paso-7">
+        <h2>11. Tabla de reglas relevantes</h2>
+        <table>
+          <thead><tr><th>Rule ID</th><th>Nivel</th><th>Qué significa</th><th>Cómo dispararla en la demo</th></tr></thead>
+          <tbody>
+            <tr><td>87200</td><td>0</td><td>Regla base: agrupa los mensajes de pvedaemon (no genera alerta)</td><td>Cualquier evento de pvedaemon</td></tr>
+            <tr><td>87201</td><td>6</td><td>Inicio de sesión fallido en la web o la API de Proxmox</td><td>Contraseña incorrecta o usuario inexistente</td></tr>
+            <tr><td>87202</td><td>10</td><td>Fuerza bruta: 8 fallos en 120 s desde la misma IP (MITRE T1110)</td><td>Ocho fallos seguidos o el bucle de PowerShell</td></tr>
+            <tr><td>87203</td><td>3</td><td>Inicio de sesión correcto (MITRE T1078)</td><td>Iniciar sesión con la contraseña correcta</td></tr>
+            <tr><td>5503</td><td>5</td><td>PAM: User login failed</td><td>Fallo con usuario del dominio Linux PAM</td></tr>
+            <tr><td>5557</td><td>5</td><td>unix_chkpwd: Password check failed</td><td>Fallo con usuario del dominio Linux PAM o por SSH</td></tr>
+            <tr><td>5716 / 5760</td><td>5</td><td>sshd: authentication failed</td><td>Contraseña incorrecta por SSH contra el nodo</td></tr>
+          </tbody>
+        </table>
+        <div class="ok">Confirmado en pruebas: la fuerza bruta por SSH también se detecta con las reglas de serie, aunque en Debian 13 OpenSSH registra los intentos como <code class="inline">sshd-session</code> en lugar de <code class="inline">sshd</code>.</div>
+      </section>
+
+      <section class="card" id="errores">
+        <h2>12. Errores comunes y cómo resolverlos</h2>
+        <table>
+          <thead>
+            <tr><th>Problema</th><th>Causa probable</th><th>Solución</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="inline">-bash: sudo: command not found</code></td>
+              <td>Proxmox no instala sudo; se trabaja como root</td>
+              <td>Quitar <code class="inline">sudo</code> de los comandos del asistente</td>
+            </tr>
+            <tr>
+              <td><code class="inline">wazuh-agent depends on lsb-release</code> y el paquete queda sin configurar</td>
+              <td><code class="inline">dpkg -i</code> no resuelve dependencias</td>
+              <td>Usar <code class="inline">apt install -y ./paquete.deb</code>. Si ya ha pasado: <code class="inline">WAZUH_MANAGER='IP_WAZUH_MANAGER' WAZUH_AGENT_NAME='NOMBRE_AGENTE_PROXMOX' apt --fix-broken install -y</code></td>
+            </tr>
+            <tr>
+              <td><code class="inline">Notice: Download is performed unsandboxed as root...</code></td>
+              <td>Instalar el <code class="inline">.deb</code> desde <code class="inline">/root</code>, donde el usuario <code class="inline">_apt</code> no tiene acceso</td>
+              <td>Inofensivo; hacer <code class="inline">cd /tmp</code> antes de descargar</td>
+            </tr>
+            <tr>
+              <td>Duda entre DEB amd64 y aarch64</td>
+              <td>Confusión de arquitectura</td>
+              <td>DEB amd64; confirmar con <code class="inline">dpkg --print-architecture</code></td>
+            </tr>
+            <tr>
+              <td>El agente no se registra</td>
+              <td>El grupo indicado en <code class="inline">WAZUH_AGENT_GROUP</code> no existe</td>
+              <td>Crear el grupo antes del despliegue (sección 5)</td>
+            </tr>
+            <tr>
+              <td>No aparece ninguna alerta de Proxmox</td>
+              <td>Agente desconectado, o recogida de journald eliminada o filtrada</td>
+              <td>Revisar el estado del agente (sección 7) y el bloque journald (sección 8)</td>
+            </tr>
+            <tr>
+              <td><code class="inline">data.srcip</code> aparece como <code class="inline">::ffff:x.x.x.x</code></td>
+              <td>No es un error: IPv4 en formato IPv6, porque la web escucha en las dos pilas</td>
+              <td>Tenerlo en cuenta al usar la IP en listas o bloqueos</td>
+            </tr>
+            <tr>
+              <td>Un decoder propio con <code class="inline">program_name</code> pvedaemon no hace nada</td>
+              <td>El decoder <code class="inline">pvedaemon</code> de serie se carga antes y gana</td>
+              <td>No duplicarlo: ampliarlo con decoders hijos o, si hace falta, sustituirlo con <code class="inline">decoder_exclude</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card" id="produccion">
+        <h2>13. Notas de ampliación</h2>
+        <p>El montaje de esta guía cubre la integración del nodo y la detección nativa de accesos. A partir de aquí se puede ampliar con:</p>
+        <ul>
+          <li><strong>Bastionado con SCA</strong>: el agente evalúa el nodo contra el CIS Debian Linux 13 Benchmark sin configurar nada. Confirmado en pruebas: un Proxmox 9.3 recién instalado obtiene un 43 %. Ojo, algunos controles de CIS no aplican a un hipervisor.</li>
+          <li><strong>Inventario de puertos</strong>: el 8006 (web), el 3128 (proxy de SPICE, que nmap identifica como Squid), el 22 (SSH) y el 111 (rpcbind) escuchan en todas las interfaces, y el firewall de Proxmox viene desactivado. Conviene limitarlos a la red de administración.</li>
+          <li><strong>Reglas para las tareas de Proxmox</strong>: el ruleset de serie solo cubre los inicios de sesión. Con un decoder hijo de <code class="inline">pvedaemon</code> para las tareas (<code class="inline">UPID</code>) se pueden detectar la shell de root abierta desde la web (<code class="inline">vncshell</code>, <code class="inline">termproxy</code>), el borrado de VMs y contenedores (<code class="inline">qmdestroy</code>, <code class="inline">vzdestroy</code>), el borrado de snapshots y los backups con error, sin tocar los ficheros de serie.</li>
+          <li><strong>Respuesta activa</strong>: bloquear la IP de la fuerza bruta en el IPSet <code class="inline">blacklist</code> del firewall de Proxmox, quitando antes el prefijo <code class="inline">::ffff:</code>.</li>
+          <li><strong>Dominios LDAP o Active Directory</strong>: el decoder de serie solo extrae usuario e IP con los dominios <code class="inline">pam</code> y <code class="inline">pve</code>. Con otros dominios no hay IP de origen y la fuerza bruta no se correlaciona.</li>
+          <li><strong>Agentes en las máquinas virtuales</strong>: incluidos en una plantilla de cloud-init <strong>sin registrar</strong>, para que cada clon se registre con su propia identidad.</li>
+        </ul>
+      </section>
+      <footer>
+        Guía técnica para integrar Proxmox VE con Wazuh SIEM mediante el agente instalado en el hipervisor y el ruleset nativo de Proxmox VE.
+      </footer>
+    </div>
+  </div>
+</main>
+
+<script>
+  async function copyText(text, button) {
+    try {
+      await navigator.clipboard.writeText(text);
+      const original = button.textContent;
+      button.textContent = 'Copiado';
+      button.classList.add('copied');
+      setTimeout(() => {
+        button.textContent = original;
+        button.classList.remove('copied');
+      }, 1400);
+    } catch (err) {
+      alert('No se pudo copiar automaticamente.');
+    }
+  }
+
+  document.querySelectorAll('.copy-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      const targetId = button.getAttribute('data-copy-target');
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      copyText(target.innerText.trim(), button);
+    });
+  });
+</script>
+</body>
+</html>
