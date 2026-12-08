@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cloudflare Tunnel y Access en Ubuntu Server 26.04: publicar una web sin abrir puertos y protegerla con Zero Trust</title>
+  <link rel="icon" type="image/png" href="https://blogger.googleusercontent.com/img/a/AVvXsEjuquj9lFaN9zfg8H5FofNIUKAHWWRiOUbDhHragpU14TfF6RYKxb5w62mfAClxDkDrzCMAilRatibcoWFbuqMnXMBh30p_sfbxp4D2gUny70NbjyHLrs42VXeBB4Qtc8NovIS_DqIU5iq3dMMx1TuNZkW70MeW8Ryemwk_tDv6iKZi9ngKfaskUG1yCWo=s1600"/>
+  <style>
+    :root {
+      --bg: #060606;
+      --panel: #111111;
+      --text: #f5f5f5;
+      --muted: #b9b9b9;
+      --accent: #ff7a00;
+      --accent-2: #ff9a3d;
+      --border: #2b2b2b;
+      --code: #050505;
+      --success: #24b36b;
+      --danger: #ed5b5b;
+      --blue: #4ca6ff;
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #050505 0%, #0a0a0a 100%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: #ffb067; }
+    .container { width: min(1100px, calc(100% - 32px)); margin: 0 auto; }
+    header {
+      padding: 48px 0 28px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      background:
+        radial-gradient(circle at top right, rgba(255,122,0,.16), transparent 30%),
+        radial-gradient(circle at top left, rgba(255,154,61,.10), transparent 20%),
+        linear-gradient(180deg, #080808 0%, #101010 100%);
+    }
+    .header-inner { display: flex; gap: 18px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+    .header-brand { display: flex; gap: 18px; align-items: center; flex: 1 1 720px; }
+    .channel-logo {
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 18px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,.08); box-shadow: var(--shadow);
+      background: rgba(255,255,255,.03); flex: 0 0 auto;
+    }
+    .channel-logo img { display: block; width: 200px; height: auto; object-fit: contain; }
+    h1 { font-size: clamp(1.8rem, 3vw, 3rem); margin: 0; line-height: 1.15; color: var(--accent); }
+    .brand { margin-top: 8px; font-weight: 700; letter-spacing: .4px; color: var(--accent-2); }
+    .subtitle { color: var(--muted); margin: 10px 0 0; max-width: 850px; }
+    main { padding: 28px 0 64px; }
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start; }
+    .toc {
+      position: sticky; top: 20px; width: 260px;
+      max-height: calc(100vh - 40px); overflow-y: auto;
+      background: rgba(17,17,17,.92); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px; box-shadow: var(--shadow); margin: 0;
+    }
+    .toc h2 { margin: 0 0 12px; font-size: 1rem; color: var(--accent); }
+    .toc a {
+      display: block; color: var(--muted); text-decoration: none;
+      padding: 8px 10px; border-radius: 10px;
+      transition: background .15s ease, color .15s ease; font-size: .93rem;
+    }
+    .toc a:hover { color: var(--text); background: rgba(255,122,0,.08); }
+    .content { display: grid; gap: 18px; min-width: 0; }
+    .card {
+      background: linear-gradient(180deg, rgba(17,17,17,.97), rgba(12,12,12,.97));
+      border: 1px solid var(--border); border-radius: 22px; padding: 24px; box-shadow: var(--shadow);
+    }
+    .card h2 { margin-top: 0; font-size: 1.5rem; color: var(--accent); }
+    .card h3 { margin-bottom: 10px; margin-top: 22px; font-size: 1.08rem; color: #ffd1a8; }
+    .muted { color: var(--muted); }
+    ul, ol { margin-top: 10px; padding-left: 20px; }
+    li + li { margin-top: 6px; }
+    p, .note, .ok, .warning, .info { text-align: justify; }
+    .note, .ok, .warning, .info { border-radius: 14px; padding: 14px 16px; margin-top: 14px; }
+    .note { background: rgba(255,122,0,.08); border: 1px solid rgba(255,122,0,.22); color: #ffe2c4; }
+    .ok { background: rgba(36,179,107,.10); border: 1px solid rgba(36,179,107,.28); color: #d8ffe8; }
+    .warning { background: rgba(237,91,91,.10); border: 1px solid rgba(237,91,91,.30); color: #ffd1d1; }
+    .info { background: rgba(76,166,255,.09); border: 1px solid rgba(76,166,255,.26); color: #d5eaff; }
+    .cmd { margin-top: 14px; border: 1px solid var(--border); background: var(--code); border-radius: 16px; overflow: hidden; }
+    .cmd-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 12px; background: rgba(255,255,255,.03); border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .cmd-title { font-size: .92rem; color: var(--muted); font-weight: 600; }
+    .copy-btn {
+      border: 1px solid #6a3408; background: linear-gradient(180deg, #ff7a00, #d76200);
+      color: #111; border-radius: 10px; padding: 8px 10px; cursor: pointer;
+      font-size: .9rem; font-weight: 800; transition: .15s ease;
+    }
+    .copy-btn:hover { filter: brightness(1.06); }
+    .copy-btn.copied { background: rgba(36,179,107,.18); border-color: rgba(36,179,107,.45); color: #d7ffe8; }
+    pre {
+      margin: 0; padding: 16px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: .94rem; color: #ffbf85;
+    }
+    code.inline {
+      background: rgba(255,255,255,.06); padding: 2px 8px; border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .92em; color: #ffd2aa;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .95rem; }
+    th, td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: top; }
+    th { background: rgba(255,255,255,.04); color: #ffd1a8; }
+    .table-wrap { overflow-x: auto; }
+    footer { margin-top: 24px; color: var(--muted); text-align: center; font-size: .95rem; }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; width: 100%; max-height: none; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container header-inner">
+    <div class="header-brand">
+      <a class="channel-logo" href="https://www.youtube.com/c/ClockworkComputerIP" target="_blank" rel="noopener noreferrer" aria-label="Clockwork Computer">
+        <img src="https://blogger.googleusercontent.com/img/a/AVvXsEjuquj9lFaN9zfg8H5FofNIUKAHWWRiOUbDhHragpU14TfF6RYKxb5w62mfAClxDkDrzCMAilRatibcoWFbuqMnXMBh30p_sfbxp4D2gUny70NbjyHLrs42VXeBB4Qtc8NovIS_DqIU5iq3dMMx1TuNZkW70MeW8Ryemwk_tDv6iKZi9ngKfaskUG1yCWo=s1600" alt="Clockwork Computer"/>
+      </a>
+      <div>
+        <h1>Cloudflare Tunnel y Access en Ubuntu Server 26.04: publicar una web sin abrir puertos y protegerla con Zero Trust</h1>
+        <div class="brand">Conexión solo de salida con cloudflared, control de acceso por identidad con un código de un solo uso y, como último escalón, exigencia de un dispositivo de la organización</div>
+        <p class="subtitle">Guía técnica para publicar en Internet un servicio web que solo escucha en la propia máquina, sin redirigir puertos en el router ni exponer la dirección IP del servidor, y para controlar después quién puede abrirlo en tres escalones: abierto a todo el mundo, limitado a unos correos concretos y limitado a esos correos desde un equipo inscrito en la organización.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="container layout">
+    <aside class="toc">
+      <h2>Contenido</h2>
+      <a href="#introduccion">1. Introducción</a>
+      <a href="#variables">2. Variables de esta guía</a>
+      <a href="#arquitectura">3. Arquitectura y flujo</a>
+      <a href="#requisitos">4. Requisitos y preparación</a>
+      <a href="#paso-web">5. La web, solo en local</a>
+      <a href="#paso-tunel">6. Crear el túnel e instalar cloudflared</a>
+      <a href="#paso-publicar">7. Escalón 1: publicar la web</a>
+      <a href="#paso-access">8. Escalón 2: acceso por correo</a>
+      <a href="#paso-dispositivo">9. Escalón 3: exigir el dispositivo</a>
+      <a href="#paso-login">10. Personalizar el inicio de sesión</a>
+      <a href="#paso-verificar">11. Verificación y registros</a>
+      <a href="#sin-dominio">12. ¿Y si no tengo dominio?</a>
+      <a href="#puertos">13. Puertos y componentes</a>
+      <a href="#errores">14. Errores comunes</a>
+      <a href="#desmontar">15. Desmontar el laboratorio</a>
+      <a href="#ampliacion">16. Notas de ampliación</a>
+    </aside>
+
+    <div class="content">
+
+      <section class="card" id="introduccion">
+        <h2>1. Introducción</h2>
+        <p>Publicar un servicio propio en Internet se ha hecho tradicionalmente abriendo un puerto en el router y redirigiéndolo al servidor. Ese enfoque tiene tres problemas que conviene tener claros. El primero es que el servidor queda <strong>expuesto directamente</strong>: cualquiera puede conectarse a él, y en cuestión de minutos empieza a recibir escaneos automatizados. El segundo es que la <strong>dirección IP real</strong> queda a la vista y puede atacarse sin pasar por ninguna protección intermedia. El tercero es que muchas conexiones domésticas y de oficina ni siquiera lo permiten, porque el proveedor aplica CGNAT y la dirección pública no es exclusiva del cliente.</p>
+        <p><strong>Cloudflare Tunnel</strong> invierte la dirección de la conexión. En lugar de que Internet entre hasta el servidor, un pequeño conector llamado <strong>cloudflared</strong> que se ejecuta en el propio servidor abre conexiones <em>salientes</em> hacia la red de Cloudflare y las mantiene. Cuando un visitante pide la web, Cloudflare le devuelve la respuesta a través de ese túnel ya establecido. El router no tiene ningún puerto abierto, la IP del servidor no aparece en ningún registro DNS y el servicio puede seguir escuchando únicamente en la propia máquina.</p>
+        <p>Publicar no es lo mismo que proteger, y por eso la guía añade <strong>Cloudflare Access</strong>, el componente de Zero Trust que decide quién puede abrir cada aplicación antes de que la petición llegue al túnel. Se construye en tres escalones para que se vea con claridad qué aporta cada uno: primero la web abierta a todo el mundo, después limitada a unos correos concretos que se validan con un código de un solo uso, y por último limitada a esos correos <strong>solo desde equipos inscritos en la organización</strong>.</p>
+        <div class="info">Esta práctica es la continuación de la guía de <a href="https://docs.clockworkcomputer.com/cloudflare/oneclient.html" target="_blank" rel="noopener noreferrer">Cloudflare One en Windows 11</a>, que trataba el tráfico de <strong>salida</strong> de los equipos con Cloudflare Gateway. Aquí se trata la <strong>entrada</strong>: cómo llegan los usuarios a un servicio propio. El tercer escalón une las dos partes, porque utiliza el agente de Cloudflare One instalado en el equipo como prueba de que el dispositivo pertenece a la organización.</div>
+      </section>
+
+      <section class="card" id="variables">
+        <h2>2. Variables de esta guía</h2>
+        <p>Todos los bloques usan los siguientes marcadores en <strong>MAYÚSCULAS</strong>. Sustitúyelos por los valores reales del entorno donde se aplique esta guía. La última columna recoge los valores usados en el vídeo, como referencia.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Marcador</th><th>Qué es</th><th>Dónde se obtiene</th><th>En el vídeo</th></tr></thead>
+            <tbody>
+              <tr><td><code class="inline">IP_UBUNTU</code></td><td>Dirección IP local del servidor Ubuntu</td><td><code class="inline">ip -br a</code> en el servidor</td><td>La IP del laboratorio</td></tr>
+              <tr><td><code class="inline">USUARIO_UBUNTU</code></td><td>Usuario con permisos de <code class="inline">sudo</code> en el servidor</td><td>El creado durante la instalación</td><td>El del laboratorio</td></tr>
+              <tr><td><code class="inline">PUERTO_LOCAL</code></td><td>Puerto en el que Nginx escucha, solo en la propia máquina</td><td>Lo eliges tú</td><td><code class="inline">8080</code></td></tr>
+              <tr><td><code class="inline">DOMINIO</code></td><td>Dominio propio gestionado en Cloudflare</td><td>El que añades a Cloudflare (sección 4)</td><td><code class="inline">clockworkcomputer.com</code></td></tr>
+              <tr><td><code class="inline">SUBDOMINIO</code></td><td>Nombre con el que se publicará la web</td><td>Lo eliges tú</td><td><code class="inline">web</code></td></tr>
+              <tr><td><code class="inline">NOMBRE_TUNEL</code></td><td>Nombre del túnel en el panel, normalmente el de la máquina donde corre el conector</td><td>Lo eliges tú (sección 6)</td><td><code class="inline">ubuntu-lab</code></td></tr>
+              <tr><td><code class="inline">TOKEN_TUNEL</code></td><td>Credencial del túnel que se pasa a cloudflared al instalarlo como servicio</td><td>El asistente de creación del túnel (sección 6)</td><td>No se publica</td></tr>
+              <tr><td><code class="inline">NOMBRE_EQUIPO</code></td><td>Nombre de equipo de la organización de Zero Trust, que forma el dominio <code class="inline">NOMBRE_EQUIPO.cloudflareaccess.com</code></td><td>Lo eliges al activar Zero Trust (sección 4)</td><td><code class="inline">clockworkcomputer</code></td></tr>
+              <tr><td><code class="inline">CORREO_PERMITIDO</code></td><td>Correo que tendrá acceso a la aplicación</td><td>Lo eliges tú (sección 8)</td><td><code class="inline">daniel@clockworkcomputer.com</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">El token del túnel es una <strong>credencial</strong>, no un identificador: quien lo tenga puede conectar su propia máquina a tu túnel y servir contenido en tu dominio. Trátalo como una contraseña, no lo pegues en capturas ni en vídeos sin difuminar, y si se expone, elimina el túnel y crea otro.</div>
+      </section>
+
+      <section class="card" id="arquitectura">
+        <h2>3. Arquitectura y flujo</h2>
+        <p>El servidor no recibe ninguna conexión desde Internet. Es cloudflared quien se conecta hacia fuera y deja abiertas varias conexiones con la red de Cloudflare; los visitantes hablan siempre con Cloudflare, que aplica sus controles y entrega la petición por esas conexiones ya existentes.</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Resumen visual</div>
+            <button class="copy-btn" data-copy-target="cmd-arch">Copiar</button>
+          </div>
+          <pre id="cmd-arch">      [ NAVEGADOR DEL VISITANTE ]
+                  |
+                  |  https://SUBDOMINIO.DOMINIO
+                  v
+     +-----------------------------------------------+
+     |              RED DE CLOUDFLARE                |
+     |                                               |
+     |   DNS:     SUBDOMINIO  ->  registro tipo Tunel|
+     |   Access:  1) abierto                         |
+     |            2) correo + codigo de un solo uso  |
+     |            3) correo + dispositivo (Gateway)  |
+     +-----------------------------------------------+
+                  ^
+                  |  conexiones SALIENTES iniciadas por cloudflared
+                  |  ningun puerto abierto en el router
+                  |
+      [ UBUNTU SERVER 26.04 ]
+          cloudflared  (servicio de systemd)
+                  |
+                  v
+          Nginx en 127.0.0.1:PUERTO_LOCAL</pre>
+        </div>
+        <div class="info">Fíjate en que Nginx escucha en <code class="inline">127.0.0.1</code>, no en todas las interfaces. Eso significa que ni siquiera los equipos de la red local pueden abrir la web: el único camino para llegar a ella es el túnel, y por tanto el único camino pasa por los controles de Access. Es la diferencia entre <em>poner un filtro delante</em> de un servicio y <em>hacer imposible esquivarlo</em>.</div>
+        <div class="note">El registro DNS del subdominio no apunta a la IP del servidor, sino al propio túnel. Una consulta DNS desde fuera devuelve direcciones de Cloudflare, de modo que la dirección real de la conexión del laboratorio no aparece en ningún sitio.</div>
+      </section>
+
+      <section class="card" id="requisitos">
+        <h2>4. Requisitos y preparación de Cloudflare</h2>
+        <ul>
+          <li><strong>Un dominio propio gestionado por Cloudflare.</strong> Es imprescindible para publicar la web con un nombre propio y protegerla con Access. Puede estar comprado en cualquier registrador; lo que importa es que sus servidores de nombres apunten a Cloudflare. Si todavía no lo está, sigue los pasos de esta misma sección.</li>
+          <li><strong>Cloudflare One (Zero Trust) activado</strong> en la cuenta. El plan gratuito incluye hasta 50 usuarios y cuesta 0 €, pero para activarlo <strong>hay que registrar una tarjeta bancaria</strong>. Los pasos están más abajo.</li>
+          <li>Un servidor con <strong>Ubuntu Server 26.04</strong>, salida a Internet y un usuario con permisos de <code class="inline">sudo</code>.</li>
+          <li>Acceso por SSH al servidor desde tu equipo, para copiar la web y para comprobarla en local.</li>
+          <li>Para el tercer escalón, un equipo con el <strong>Cloudflare One Client</strong> instalado, que se inscribirá en la organización.</li>
+        </ul>
+        <div class="info">Sin dominio propio solo es posible un túnel temporal con una dirección aleatoria de <code class="inline">trycloudflare.com</code>, pensado para pruebas, o el acceso a destinos privados desde equipos con el Cloudflare One Client. Las dos alternativas se explican en la sección 12; el resto de la guía da por hecho que tienes un dominio en Cloudflare.</div>
+
+        <h3>Añadir el dominio a Cloudflare</h3>
+        <p>Si el dominio ya aparece como <strong>Activo</strong> en <strong>Dominios › Vista general</strong>, puedes saltarte este apartado. Si no, el proceso consiste en que Cloudflare copie la zona DNS actual y en cambiar después los servidores de nombres en el registrador donde compraste el dominio.</p>
+        <ol>
+          <li>Crea una cuenta gratuita en <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener noreferrer">dash.cloudflare.com</a> si todavía no la tienes.</li>
+          <li>En <strong>Dominios › Vista general</strong>, pulsa <strong>Añadir dominio</strong> y elige <strong>Conectar un dominio existente</strong>. Si no tienes dominio, la opción <strong>Comprar un dominio nuevo</strong> lo registra directamente en Cloudflare y queda gestionado sin hacer nada más.</li>
+          <li>Escribe <code class="inline">DOMINIO</code>, deja marcada la opción <strong>Importa registros DNS automáticamente</strong> y pulsa <strong>Continuar</strong>.</li>
+          <li>Elige el plan <strong>Free</strong>, suficiente para esta práctica.</li>
+          <li>Revisa los registros DNS importados y compáralos con los que tienes en tu proveedor actual. Añade a mano los que falten, sobre todo los de <strong>correo</strong> (<code class="inline">MX</code> y los <code class="inline">TXT</code> de SPF, DKIM y DMARC) y los de la web o servicios que ya estén funcionando.</li>
+          <li>Cloudflare muestra <strong>dos servidores de nombres</strong> con el formato <code class="inline">nombre.ns.cloudflare.com</code>. Entra en el panel de tu registrador y sustituye los servidores de nombres actuales por esos dos.</li>
+          <li>Vuelve a Cloudflare y pide que compruebe los servidores de nombres. La activación puede tardar desde unos minutos hasta 24 horas; cuando termina, el dominio aparece como <strong>Activo</strong> y Cloudflare envía un correo de confirmación.</li>
+        </ol>
+        <div class="warning">Si el dominio ya se usa, por ejemplo para el correo de la empresa, un registro que no se haya importado deja de funcionar en el momento en que cambian los servidores de nombres. Revisa la lista de registros <strong>antes</strong> de tocar el registrador. Y si el dominio tiene <strong>DNSSEC</strong> activado en el registrador, desactívalo antes del cambio y vuelve a activarlo después desde Cloudflare; si no, el dominio puede dejar de resolver.</div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comprobar los servidores de nombres desde cualquier equipo</div>
+            <button class="copy-btn" data-copy-target="cmd-ns">Copiar</button>
+          </div>
+          <pre id="cmd-ns">nslookup -type=NS DOMINIO</pre>
+        </div>
+        <div class="ok">La respuesta debe mostrar los dos servidores de nombres de Cloudflare que te asignó el panel. En el laboratorio del vídeo, <code class="inline">clockworkcomputer.com</code> responde con dos servidores <code class="inline">.ns.cloudflare.com</code>.</div>
+
+        <h3>Activar Cloudflare One (Zero Trust)</h3>
+        <p>Cloudflare Access forma parte de Cloudflare One, que se activa una sola vez por cuenta. Al entrar por primera vez, el panel abre un asistente de alta.</p>
+        <ol>
+          <li>En el menú lateral del panel, entra en <strong>Zero Trust</strong>.</li>
+          <li>Elige el <strong>nombre del equipo</strong>, que será <code class="inline">NOMBRE_EQUIPO</code> y formará la dirección <code class="inline">NOMBRE_EQUIPO.cloudflareaccess.com</code>. Tiene que estar libre en todo Cloudflare.</li>
+          <li>Elige el plan <strong>Zero Trust Free</strong>, que incluye hasta 50 usuarios.</li>
+          <li>Introduce los datos de una <strong>tarjeta bancaria</strong>. Cloudflare la pide aunque el plan gratuito cuesta 0 € al mes, y no cobra nada mientras no cambies a un plan de pago.</li>
+          <li>Confirma el alta. En <strong>Zero Trust › Configuración</strong> debe aparecer el tipo de plan <strong>Zero Trust Free</strong>, los puestos disponibles y el precio de <strong>0 $ al mes</strong>.</li>
+        </ol>
+        <div class="note">Elige el nombre del equipo con criterio: aparece en la dirección de inicio de sesión que ven los usuarios y es el que se escribe al inscribir cada dispositivo. Se puede cambiar más adelante en <strong>Zero Trust › Configuración › Dominio del equipo</strong>, pero obliga a actualizar los proveedores de identidad y el cliente de todos los equipos inscritos.</div>
+        <div class="info">Cada usuario que inicia sesión en una aplicación de Access o inscribe un dispositivo ocupa uno de los puestos del plan. En <strong>Zero Trust › Configuración › Controles de administrador</strong> se puede configurar que los usuarios inactivos dejen de contar pasado un tiempo, algo útil en laboratorios donde se prueban muchos correos.</div>
+        <div class="warning">El panel de Cloudflare avisa de que hay que actualizar el Cloudflare One Client a la última versión estable en todas las plataformas, por un problema con certificados de terceros comprometidos publicado en su blog el 20 de octubre de 2026. Antes del tercer escalón, comprueba que el cliente del equipo está actualizado.</div>
+      </section>
+
+      <section class="card" id="paso-web">
+        <h2>5. La web, solo en local</h2>
+        <p>El punto de partida es un servicio web que <strong>no es accesible desde la red</strong>. Se usa Nginx sirviendo una página estática, pero el procedimiento es idéntico para cualquier aplicación que escuche en un puerto local: un panel de administración, una aplicación de gestión o una interfaz de monitorización.</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Instalar Nginx y crear la carpeta de la web</div>
+            <button class="copy-btn" data-copy-target="cmd-1">Copiar</button>
+          </div>
+          <pre id="cmd-1">sudo apt update &amp;&amp; sudo apt install -y nginx
+sudo mkdir -p /var/www/web</pre>
+        </div>
+        <p>La página puede ser la que quieras publicar. Si ya tienes un <code class="inline">index.html</code>, ábrelo con un editor y pega su contenido; si no, este ejemplo mínimo sirve para la práctica:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Opción A: pegar tu propia web</div>
+            <button class="copy-btn" data-copy-target="cmd-2">Copiar</button>
+          </div>
+          <pre id="cmd-2">sudo nano /var/www/web/index.html</pre>
+        </div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Opción B: página de ejemplo</div>
+            <button class="copy-btn" data-copy-target="cmd-3">Copiar</button>
+          </div>
+          <pre id="cmd-3">sudo tee /var/www/web/index.html &gt;/dev/null &lt;&lt;'EOF'
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;Publicada con Cloudflare Tunnel&lt;/title&gt;&lt;/head&gt;
+&lt;body style="font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:15vh"&gt;
+  &lt;h1&gt;Publicada con Cloudflare Tunnel&lt;/h1&gt;
+  &lt;p&gt;Este servidor no tiene ningún puerto abierto en el router.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+EOF</pre>
+        </div>
+        <p>A continuación se crea un sitio de Nginx que escucha <strong>solo en la propia máquina</strong> y se elimina el sitio por defecto, que escucha en el puerto 80 de todas las interfaces:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Sitio de Nginx en 127.0.0.1</div>
+            <button class="copy-btn" data-copy-target="cmd-4">Copiar</button>
+          </div>
+          <pre id="cmd-4">sudo tee /etc/nginx/sites-available/web &gt;/dev/null &lt;&lt;'EOF'
+server {
+    listen 127.0.0.1:PUERTO_LOCAL;
+    server_name _;
+    root /var/www/web;
+    index index.html;
+    server_tokens off;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+EOF
+
+sudo ln -s /etc/nginx/sites-available/web /etc/nginx/sites-enabled/web
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx</pre>
+        </div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comprobar que solo escucha en local</div>
+            <button class="copy-btn" data-copy-target="cmd-5">Copiar</button>
+          </div>
+          <pre id="cmd-5">sudo ss -tlnp | grep nginx
+curl -I http://127.0.0.1:PUERTO_LOCAL</pre>
+        </div>
+        <div class="ok">La salida de <code class="inline">ss</code> debe mostrar Nginx únicamente en <code class="inline">127.0.0.1:PUERTO_LOCAL</code>, y <code class="inline">curl</code> debe devolver <code class="inline">HTTP/1.1 200 OK</code>. Si desde otro equipo de la red intentas abrir <code class="inline">http://IP_UBUNTU:PUERTO_LOCAL</code>, la conexión falla: la web existe, pero solo para el propio servidor.</div>
+        <h3>Ver la web desde tu equipo sin abrir nada: un túnel SSH</h3>
+        <p>Para comprobar cómo se ve la página antes de publicarla, se puede usar un reenvío de puerto por SSH. La conexión SSH lleva el puerto local de tu equipo hasta el <code class="inline">127.0.0.1</code> del servidor, de modo que el navegador accede a la web como si estuviera dentro de la máquina:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Desde tu equipo (Windows, macOS o Linux)</div>
+            <button class="copy-btn" data-copy-target="cmd-6">Copiar</button>
+          </div>
+          <pre id="cmd-6">ssh -L PUERTO_LOCAL:127.0.0.1:PUERTO_LOCAL USUARIO_UBUNTU@IP_UBUNTU</pre>
+        </div>
+        <div class="info">Mientras esa sesión SSH esté abierta, <code class="inline">http://localhost:PUERTO_LOCAL</code> en tu navegador muestra la web del servidor. Es, en pequeño, la misma idea que Cloudflare Tunnel: el servicio sigue sin estar expuesto y se llega a él a través de un canal que se establece desde fuera hacia dentro con autenticación. La diferencia es que el túnel SSH es personal y temporal, y el de Cloudflare es permanente y sirve a cualquier visitante autorizado.</div>
+      </section>
+
+      <section class="card" id="paso-tunel">
+        <h2>6. Crear el túnel e instalar cloudflared</h2>
+        <p>El túnel se crea en el panel de Cloudflare, que genera los comandos de instalación con el token ya incluido. Los túneles se encuentran ahora en <strong>Conexión de red › Tunnels</strong>; si entras por la sección de Zero Trust, el panel muestra un aviso de que se han movido y un acceso directo.</p>
+        <ol>
+          <li>En <strong>Conexión de red › Tunnels</strong>, pulsa <strong>Crear túnel</strong>.</li>
+          <li>Escribe <code class="inline">NOMBRE_TUNEL</code> y pulsa <strong>Crear túnel</strong>. El panel asigna un <strong>ID de Tunnel</strong>, que no es secreto.</li>
+          <li>En <strong>Configurar entorno</strong>, elige <strong>Debian</strong> como sistema operativo y <strong>64-bit</strong> como arquitectura. Ubuntu es una distribución derivada de Debian y usa los mismos paquetes. Si dudas de la arquitectura, <code class="inline">uname -m</code> devuelve <code class="inline">x86_64</code> para 64-bit y <code class="inline">aarch64</code> para arm64.</li>
+        </ol>
+        <p>El panel muestra tres bloques de comandos. Los dos primeros se ejecutan <strong>en este orden</strong>; el tercero es una alternativa al segundo y no se usa.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Bloque</th><th>Qué hace</th><th>¿Se usa?</th></tr></thead>
+            <tbody>
+              <tr><td>Install cloudflared</td><td>Añade la clave y el repositorio de Cloudflare e instala el paquete <code class="inline">cloudflared</code></td><td>Sí, primero</td></tr>
+              <tr><td>Install as service</td><td>Registra cloudflared como servicio de systemd con el token del túnel, para que arranque con la máquina</td><td>Sí, después</td></tr>
+              <tr><td>Or, run tunnel (manual)</td><td>Arranca el túnel en primer plano; se detiene al cerrar la terminal</td><td>No</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Copia cada bloque con el botón de copiar del panel, no seleccionando el texto, porque en pantalla aparece recortado y el token sale enmascarado con asteriscos aunque se copia completo. Como referencia, la instalación del paquete equivale a esto:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Instalar cloudflared desde el repositorio de Cloudflare (referencia)</div>
+            <button class="copy-btn" data-copy-target="cmd-7">Copiar</button>
+          </div>
+          <pre id="cmd-7">sudo mkdir -p --mode=0755 /usr/share/keyrings
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg &gt;/dev/null
+echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' | sudo tee /etc/apt/sources.list.d/cloudflared.list
+sudo apt-get update &amp;&amp; sudo apt-get install -y cloudflared
+
+cloudflared --version</pre>
+        </div>
+        <div class="info">El repositorio se declara con la distribución <code class="inline">any</code> en lugar del nombre en clave de la versión de Ubuntu. Es lo que permite usarlo en versiones recientes como 26.04 sin esperar a que exista una rama específica, y es también la razón de instalar desde el repositorio y no un paquete suelto: <code class="inline">cloudflared</code> se actualizará junto con el resto del sistema con <code class="inline">apt upgrade</code>.</div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Instalar el túnel como servicio</div>
+            <button class="copy-btn" data-copy-target="cmd-8">Copiar</button>
+          </div>
+          <pre id="cmd-8">sudo cloudflared service install TOKEN_TUNEL</pre>
+        </div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comprobar el servicio y las conexiones</div>
+            <button class="copy-btn" data-copy-target="cmd-9">Copiar</button>
+          </div>
+          <pre id="cmd-9">systemctl status cloudflared --no-pager
+journalctl -u cloudflared -n 20 --no-pager</pre>
+        </div>
+        <div class="ok">El servicio debe aparecer como <code class="inline">active (running)</code>, y en el registro deben verse varias líneas <code class="inline">Registered tunnel connection</code>, cada una hacia un centro de datos de Cloudflare. En el panel, el apartado <strong>Estado de la conexión</strong> detecta el conector y se activa <strong>Continuar</strong>. En la lista de túneles, el túnel aparece en <strong>Buen estado</strong>, con una réplica y la versión de cloudflared.</div>
+        <div class="note">cloudflared se instala directamente en la máquina y no en un contenedor por tres motivos. Llega a <code class="inline">127.0.0.1</code> sin necesidad de configurar la red del contenedor en modo host, arranca solo con systemd y sus registros quedan en journald junto con los del resto del sistema. En un servidor que ya ejecuta sus servicios con Docker, el contenedor oficial es igual de válido.</div>
+      </section>
+
+      <section class="card" id="paso-publicar">
+        <h2>7. Escalón 1: publicar la web</h2>
+        <p>Con el conector activo, queda indicar a Cloudflare qué nombre se publica y a qué servicio local se entrega. Es lo que el panel llama una <strong>aplicación publicada</strong>.</p>
+        <ol>
+          <li>Pulsa <strong>Continuar</strong> en el asistente o, desde la lista de túneles, entra en <code class="inline">NOMBRE_TUNEL</code> y abre la pestaña <strong>Rutas</strong>.</li>
+          <li>Pulsa <strong>Añadir ruta</strong> y elige <strong>Aplicación publicada</strong>.</li>
+          <li>En <strong>Subdominio</strong> escribe <code class="inline">SUBDOMINIO</code> y en <strong>Dominio</strong> elige <code class="inline">DOMINIO</code>. El panel muestra el nombre de host completo.</li>
+          <li>Deja la <strong>Ruta</strong> vacía para publicar toda la web.</li>
+          <li>En <strong>URL del servicio</strong> escribe <code class="inline">http://127.0.0.1:PUERTO_LOCAL</code> y pulsa <strong>Agregar ruta</strong>.</li>
+        </ol>
+        <div class="warning">La URL del servicio debe empezar por <code class="inline">http://</code> y no por <code class="inline">https://</code>. Nginx sirve la web sin cifrado en el puerto local; si se indica <code class="inline">https://</code>, cloudflared intenta negociar TLS con un servicio que no lo habla y el visitante recibe un error 502. El visitante sigue navegando por HTTPS, porque el certificado lo presenta Cloudflare; el tramo entre cloudflared y Nginx no sale de la máquina.</div>
+        <div class="info">La pantalla actual ya no tiene un desplegable de tipo de servicio: el protocolo va dentro de la propia URL. Se usa <code class="inline">127.0.0.1</code> en lugar de <code class="inline">localhost</code> para que coincida exactamente con la dirección en la que escucha Nginx y no haya dudas entre IPv4 e IPv6.</div>
+        <p>El registro DNS se crea automáticamente. En <strong>Dominios › DOMINIO › DNS › Registros</strong> aparece una entrada para <code class="inline">SUBDOMINIO</code> de tipo <strong>Túnel</strong>, que apunta al nombre del túnel y pasa por el proxy de Cloudflare.</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Comprobar desde cualquier equipo</div>
+            <button class="copy-btn" data-copy-target="cmd-10">Copiar</button>
+          </div>
+          <pre id="cmd-10">curl -sI https://SUBDOMINIO.DOMINIO | head -5
+nslookup SUBDOMINIO.DOMINIO</pre>
+        </div>
+        <div class="ok">La web debe responder con <code class="inline">HTTP/2 200</code> y la cabecera <code class="inline">server: cloudflare</code>, y la consulta DNS debe devolver direcciones de Cloudflare, no la IP pública de la conexión del servidor. En un navegador, la página carga con un certificado válido sin haber configurado ninguno.</div>
+        <div class="warning">En este punto la web está abierta a todo el mundo. Para una web pública es el estado final, pero para un panel de administración o una aplicación interna es justo lo que hay que evitar. En un despliegue real, la aplicación de Access del siguiente escalón se crea <strong>antes</strong> de publicar la ruta, para que el servicio no quede expuesto ni un minuto; aquí se hace después solo para ver la diferencia.</div>
+        <div class="note">Al revisar la lista de registros DNS conviene filtrar por <code class="inline">SUBDOMINIO</code> antes de compartir la pantalla. La lista completa puede incluir otros servicios con sus direcciones, y el propio panel avisa cuando un registro sin proxy revela la IP de un servidor que otros registros intentan ocultar.</div>
+      </section>
+
+      <section class="card" id="paso-access">
+        <h2>8. Escalón 2: acceso solo para correos autorizados</h2>
+        <p>Cloudflare Access se coloca delante de la aplicación publicada y exige que el visitante demuestre su identidad antes de dejar pasar la petición al túnel. Como método de identidad se usa el <strong>código de un solo uso</strong> enviado por correo, que no depende de ningún proveedor externo.</p>
+        <h3>Añadir el código de un solo uso</h3>
+        <ol>
+          <li>En <strong>Zero Trust › Integraciones › Proveedores de identidad</strong>, pulsa <strong>Agregar un proveedor de identidad</strong>.</li>
+          <li>Elige <strong>One-time PIN</strong> y guarda.</li>
+        </ol>
+        <h3>Crear la aplicación</h3>
+        <ol>
+          <li>En <strong>Zero Trust › Controles de Access › Aplicaciones</strong>, pulsa <strong>Crear nueva aplicación</strong>.</li>
+          <li>En la pestaña <strong>Autoalojada y privada</strong>, pulsa <strong>Continuar con Autoalojada y privada</strong>.</li>
+          <li>En <strong>Destinos › Nombres de host públicos</strong>, escribe <code class="inline">SUBDOMINIO</code> y elige <code class="inline">DOMINIO</code>. Deja la ruta vacía.</li>
+          <li>En <strong>Políticas de Access</strong>, pulsa <strong>Crear nueva política</strong>:
+            <ul>
+              <li><strong>Nombre de la política:</strong> por ejemplo <code class="inline">Correos autorizados</code>.</li>
+              <li><strong>Acción:</strong> Permitir.</li>
+              <li><strong>Incluir:</strong> selector <strong>Correos electrónicos</strong> y valor <code class="inline">CORREO_PERMITIDO</code>. Puedes añadir varios correos o usar <strong>Correos electrónicos que terminan en</strong> para autorizar un dominio entero.</li>
+              <li>Deja el resto de opciones como están y pulsa <strong>Guardar política</strong>.</li>
+            </ul>
+          </li>
+          <li>En <strong>Autenticación</strong>, desactiva <strong>Acepte todos los proveedores de identidad disponibles</strong> y elige solo <strong>One-time PIN</strong>. Deja desactivadas <strong>Aplicar autenticación instantánea</strong> y <strong>Autenticar con Cloudflare One Client</strong>.</li>
+          <li>En <strong>Detalles</strong>, pon un nombre a la aplicación, deja la duración de la sesión en 24 horas y pulsa <strong>Crear</strong>.</li>
+        </ol>
+        <div class="info">Las políticas de Access funcionan con tres tipos de regla que conviene entender desde el principio. <strong>Incluir</strong> actúa como un O lógico: basta con cumplir una de sus condiciones. <strong>Requerir</strong> actúa como un Y: hay que cumplirlas todas, además de alguna de Incluir. <strong>Excluir</strong> actúa como un NO: quien cumpla una de sus condiciones queda fuera aunque cumpla las demás. Y por encima de todo, Access <strong>deniega por defecto</strong>: quien no encaje en una política de permitir no entra.</div>
+        <div class="note">La política creada desde la aplicación queda guardada como <strong>política reutilizable</strong> en <strong>Controles de Access › Políticas</strong>, de modo que puede aplicarse a otras aplicaciones. Al borrar la aplicación, la política no se borra con ella.</div>
+        <div class="warning">Con solo One-time PIN, la opción <strong>Aplicar autenticación instantánea</strong> no aporta nada, porque la página de inicio de sesión ya pide el correo directamente. En las pruebas de esta práctica, tenerla activada provocó el error <em>Unable to find your Access application!</em> al abrir la web; desactivarla lo resolvió.</div>
+        <h3>Probar el acceso</h3>
+        <ol>
+          <li>Abre una <strong>ventana de incógnito nueva</strong> y entra en <code class="inline">https://SUBDOMINIO.DOMINIO</code>. En lugar de la web aparece la página de Cloudflare Access en <code class="inline">NOMBRE_EQUIPO.cloudflareaccess.com</code>, pidiendo un correo.</li>
+          <li>Escribe <code class="inline">CORREO_PERMITIDO</code> y pulsa <strong>Send login code</strong>. Llega un correo con un código; al introducirlo, se abre la web.</li>
+          <li>En otra ventana de incógnito nueva, prueba con un correo que no esté en la política. La página dice igualmente que ha enviado el código, pero <strong>el correo no llega</strong>.</li>
+        </ol>
+        <div class="info">Que la página diga lo mismo en los dos casos es intencionado: si respondiera de forma distinta, permitiría averiguar qué correos tienen acceso probando direcciones. Cloudflare solo envía el código a los correos que cumplen una política de permitir. Cada código sirve una sola vez y caduca a los 10 minutos.</div>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">La misma comprobación sin navegador</div>
+            <button class="copy-btn" data-copy-target="cmd-11">Copiar</button>
+          </div>
+          <pre id="cmd-11">curl -sI https://SUBDOMINIO.DOMINIO | head -5</pre>
+        </div>
+        <div class="ok">Ahora la respuesta ya no es un <code class="inline">200</code>, sino una redirección hacia la página de inicio de sesión de <code class="inline">NOMBRE_EQUIPO.cloudflareaccess.com</code>. La petición no autenticada no ha llegado al túnel ni al servidor: se ha quedado en Cloudflare.</div>
+      </section>
+
+      <section class="card" id="paso-dispositivo">
+        <h2>9. Escalón 3: exigir un dispositivo de la organización</h2>
+        <p>Con el escalón anterior, cualquiera que controle el correo autorizado puede abrir la aplicación desde cualquier equipo: el portátil de casa, el móvil o un ordenador público. El tercer escalón añade una condición sobre el <strong>dispositivo</strong>: el acceso solo se concede si la petición llega desde un equipo inscrito en la organización con el Cloudflare One Client y cuyo tráfico pasa por el Gateway de la organización.</p>
+        <h3>Comprobación de postura</h3>
+        <ol>
+          <li>En <strong>Zero Trust › Componentes reutilizables › Comprobaciones de postura</strong>, revisa que exista la comprobación <strong>Gateway</strong>.</li>
+          <li>Si no existe, pulsa <strong>Agregar una comprobación</strong>, elige <strong>Gateway</strong> y guarda.</li>
+        </ol>
+        <div class="warning">Hay dos comprobaciones parecidas y no son equivalentes. <strong>Warp</strong> se cumple con cualquier instancia del cliente, incluida la versión gratuita para particulares conocida como 1.1.1.1, de modo que cualquier persona puede instalarla en su equipo y superarla. <strong>Gateway</strong> solo se cumple si el tráfico del dispositivo lo está filtrando el Gateway <em>de tu organización</em>, lo que exige que el equipo esté inscrito en ella. Para limitar el acceso a equipos de la empresa, la correcta es <strong>Gateway</strong>.</div>
+        <h3>Permitir la inscripción de dispositivos</h3>
+        <ol>
+          <li>En <strong>Zero Trust › Equipo y recursos › Dispositivos › Administración</strong>, abre <strong>Permisos de inscripción de dispositivos</strong> con <strong>Administrar</strong>.</li>
+          <li>Añade una política que permita inscribir equipos a <code class="inline">CORREO_PERMITIDO</code> o al dominio de correo de la organización.</li>
+        </ol>
+        <h3>Inscribir el equipo</h3>
+        <ol>
+          <li>Descarga el <strong>Cloudflare One Client</strong> desde <strong>Zero Trust › Configuración › Descargas</strong> e instálalo, o actualízalo si ya lo tienes.</li>
+          <li>En las preferencias del cliente, inicia sesión en Cloudflare Zero Trust con el nombre de equipo <code class="inline">NOMBRE_EQUIPO</code>.</li>
+          <li>Se abre el navegador con la página de inicio de sesión de la organización. Autentícate con <code class="inline">CORREO_PERMITIDO</code> y el código que llega por correo.</li>
+          <li>Comprueba que el cliente queda <strong>conectado</strong> y que su perfil está en modo <strong>Tráfico y DNS</strong>, que es el que hace pasar el tráfico por Gateway.</li>
+        </ol>
+        <div class="warning">Un equipo solo puede estar inscrito en una organización a la vez. Si el cliente ya estaba inscrito en otra cuenta de Cloudflare, por ejemplo la de una práctica anterior, el equipo <strong>no superará</strong> la comprobación aunque aparezca conectado. En las preferencias del cliente se ve el nombre de la organización en la que está inscrito; si no es <code class="inline">NOMBRE_EQUIPO</code>, cierra la sesión y vuelve a inscribirlo.</div>
+        <h3>Añadir el requisito a la política</h3>
+        <ol>
+          <li>En <strong>Zero Trust › Controles de Access › Políticas</strong>, edita la política <code class="inline">Correos autorizados</code>.</li>
+          <li>Pulsa <strong>+ Añadir requerir (Y)</strong> y elige el selector <strong>Gateway</strong>, dentro del grupo de comprobaciones de postura del dispositivo.</li>
+          <li>Guarda la política.</li>
+        </ol>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Estructura final de la política</div>
+            <button class="copy-btn" data-copy-target="cmd-12">Copiar</button>
+          </div>
+          <pre id="cmd-12">POLITICA  Correos autorizados          Accion: Permitir
+
+  Incluir  (O)   Correos electronicos   es   CORREO_PERMITIDO
+  Requerir (Y)   Gateway                     dispositivo inscrito en NOMBRE_EQUIPO
+                                             con su trafico pasando por Gateway</pre>
+        </div>
+        <h3>Probar el acceso</h3>
+        <ol>
+          <li>Desde el equipo inscrito, con el cliente conectado y en una ventana de incógnito nueva, abre la web e inicia sesión con el código: <strong>entras</strong>.</li>
+          <li>Desde un dispositivo sin el cliente de la organización, por ejemplo un móvil con datos móviles, repite el proceso con el mismo correo: aunque la identidad es correcta, <strong>Access deniega el acceso</strong>.</li>
+        </ol>
+        <div class="ok">Este es el resultado que justifica todo el montaje: el mismo usuario, con el mismo correo y el mismo código, entra desde el equipo de la empresa y se queda fuera desde cualquier otro. Una contraseña o un correo robados ya no bastan para llegar a la aplicación.</div>
+        <div class="info">De forma opcional, en la aplicación se puede activar <strong>Autenticar con Cloudflare One Client</strong>. Con ella, un equipo inscrito con una sesión válida en el cliente entra sin pedir el código, porque la identidad ya la aporta el propio cliente. Para que funcione, los permisos de inscripción de dispositivos deben permitir la autenticación con el cliente.</div>
+      </section>
+
+      <section class="card" id="paso-login">
+        <h2>10. Personalizar la página de inicio de sesión</h2>
+        <p>La página de Access muestra por defecto el nombre de la organización tal como se generó al crearla. Se puede ajustar para que el usuario reconozca a qué está entrando, algo que además ayuda a distinguirla de una página falsa.</p>
+        <ol>
+          <li>En <strong>Zero Trust › Componentes reutilizables › Páginas personalizadas</strong>, busca <strong>Página de inicio de sesión de Access</strong> y pulsa <strong>Administrar</strong>.</li>
+          <li>Indica <strong>el nombre de tu organización</strong> y, si quieres, la <strong>URL del logotipo</strong>, un texto de encabezado, un mensaje bajo los métodos de acceso y un color de fondo.</li>
+          <li>Revisa la vista previa y pulsa <strong>Guardar</strong>. El cambio se aplica a todas las aplicaciones de Access.</li>
+        </ol>
+        <div class="warning">El logotipo se indica como <strong>URL de una imagen pública</strong>. No puede estar alojado en la propia aplicación protegida, porque la página de inicio de sesión no podría cargarlo sin estar ya autenticada.</div>
+        <div class="note">Las plantillas HTML completas para las páginas de Access y la personalización del App Launcher solo están disponibles en los planes de pago por uso y Enterprise. En el plan gratuito se pueden cambiar el nombre, el logotipo, los textos y el color de fondo.</div>
+        <div class="info">El panel distingue entre el <strong>dominio del equipo</strong>, que es la dirección <code class="inline">NOMBRE_EQUIPO.cloudflareaccess.com</code> usada para iniciar sesión e inscribir dispositivos, y el nombre de la organización que se muestra en la página. Cambiar el dominio del equipo obliga a actualizar los proveedores de identidad y el cliente de todos los dispositivos inscritos; cambiar el nombre mostrado no afecta a nada más.</div>
+      </section>
+
+      <section class="card" id="paso-verificar">
+        <h2>11. Verificación y registros</h2>
+        <p>La verificación se hace por capas, desde el servidor hacia fuera, para que cada prueba descarte una causa distinta.</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">En el servidor</div>
+            <button class="copy-btn" data-copy-target="cmd-13">Copiar</button>
+          </div>
+          <pre id="cmd-13">systemctl is-active nginx cloudflared
+sudo ss -tlnp | grep -E 'nginx|cloudflared'
+curl -sI http://127.0.0.1:PUERTO_LOCAL | head -1
+journalctl -u cloudflared -n 20 --no-pager</pre>
+        </div>
+        <div class="ok">Los dos servicios deben estar activos. Nginx escucha solo en <code class="inline">127.0.0.1:PUERTO_LOCAL</code>, y cloudflared no aparece escuchando en ningún puerto público: solo abre conexiones salientes. Si la web responde en local y el túnel está conectado, cualquier problema restante está en la configuración del panel, no en el servidor.</div>
+        <p>Las decisiones de Access quedan registradas en <strong>Zero Trust › Percepciones › Registros</strong>. Cada intento de acceso muestra el correo, la aplicación, la decisión, la dirección IP de origen y el país, de modo que se puede confirmar qué política ha intervenido en lugar de deducirlo del comportamiento.</p>
+        <div class="note">La sesión de Access dura 24 horas por defecto. Si cambias una política y quieres comprobar su efecto, usa siempre una ventana de incógnito nueva; si no, el navegador conserva la sesión anterior y parece que el cambio no se aplica.</div>
+      </section>
+
+      <section class="card" id="sin-dominio">
+        <h2>12. ¿Y si no tengo dominio?</h2>
+        <p>Publicar una aplicación con un nombre propio y protegerla con Access exige un dominio gestionado en Cloudflare. Sin dominio existen dos alternativas, cada una con su uso.</p>
+        <h3>Quick Tunnels, para pruebas</h3>
+        <p>cloudflared puede crear un túnel temporal sin cuenta y sin dominio, con una dirección aleatoria en <code class="inline">trycloudflare.com</code>:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Túnel temporal sin cuenta ni dominio</div>
+            <button class="copy-btn" data-copy-target="cmd-14">Copiar</button>
+          </div>
+          <pre id="cmd-14">cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL</pre>
+        </div>
+        <p>Desde la versión 2026.9.2 de cloudflared se puede limitar a unos correos concretos, que reciben un código por correo sin necesitar cuenta de Cloudflare:</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Túnel temporal protegido por correo</div>
+            <button class="copy-btn" data-copy-target="cmd-15">Copiar</button>
+          </div>
+          <pre id="cmd-15">cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail CORREO_PERMITIDO
+
+# Varios correos o un dominio entero
+cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail 'uno@ejemplo.com,dos@ejemplo.com'
+cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail '*@ejemplo.com'</pre>
+        </div>
+        <div class="warning">Los Quick Tunnels están pensados para pruebas y demostraciones. La dirección cambia cada vez que se crea el túnel, deja de funcionar al detener el proceso, no tiene garantía de disponibilidad, admite un número limitado de peticiones simultáneas y no admite Server-Sent Events. Para cambiar los correos autorizados hay que detenerlo y crear uno nuevo.</div>
+        <h3>Destinos privados, para sustituir la VPN</h3>
+        <p>Un túnel con nombre puede enrutar una dirección IP privada, una red completa o un nombre de host privado en lugar de publicar un nombre en Internet. A esos destinos solo se llega desde equipos con el Cloudflare One Client inscrito en la organización, y se les pueden aplicar políticas de Access y comprobaciones de dispositivo. No necesita ningún dominio público, porque la aplicación no se publica: es el modelo para sustituir una VPN tradicional.</p>
+      </section>
+
+      <section class="card" id="puertos">
+        <h2>13. Puertos y componentes</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Puerto</th><th>Componente</th><th>Sentido</th><th>Para qué sirve</th></tr></thead>
+            <tbody>
+              <tr><td>TCP y UDP 7844</td><td>cloudflared</td><td>Servidor &rarr; Cloudflare</td><td>Conexiones del túnel, por QUIC o HTTP/2</td></tr>
+              <tr><td>TCP 443</td><td>cloudflared y apt</td><td>Servidor &rarr; Cloudflare</td><td>Registro del conector, descarga del paquete y actualizaciones</td></tr>
+              <tr><td>TCP 127.0.0.1:PUERTO_LOCAL</td><td>Nginx</td><td>Solo en la propia máquina</td><td>La web, accesible únicamente para cloudflared y los procesos locales</td></tr>
+              <tr><td>TCP 443</td><td>Navegador del visitante</td><td>Visitante &rarr; Cloudflare</td><td>HTTPS con el certificado de Cloudflare, donde se aplica Access</td></tr>
+              <tr><td>UDP 443</td><td>Cloudflare One Client</td><td>Equipo &rarr; Cloudflare</td><td>Túnel del agente para el tercer escalón</td></tr>
+              <tr><td>&mdash;</td><td>Router del laboratorio</td><td>Entrada</td><td><strong>Ningún puerto abierto ni redirigido</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">En redes con un cortafuegos que filtre también la salida, cloudflared necesita poder conectar con Cloudflare por el puerto 7844. Es el caso típico en el que el servicio arranca, pero el túnel nunca llega a aparecer como conectado.</div>
+      </section>
+
+      <section class="card" id="errores">
+        <h2>14. Errores comunes y cómo resolverlos</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Problema</th><th>Causa probable</th><th>Solución</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>La web devuelve un error 502 Bad Gateway</td>
+                <td>La URL del servicio empieza por <code class="inline">https://</code>, el puerto no es el de Nginx o Nginx está detenido</td>
+                <td>Usar <code class="inline">http://127.0.0.1:PUERTO_LOCAL</code> y comprobar en el servidor que <code class="inline">curl</code> responde (secciones 5 y 7)</td>
+              </tr>
+              <tr>
+                <td>La web devuelve el error 1033 de Cloudflare</td>
+                <td>El túnel no tiene ningún conector activo</td>
+                <td>Revisar <code class="inline">systemctl status cloudflared</code> y su registro; si se borró y recreó el túnel, reinstalar el servicio con el token nuevo (sección 6)</td>
+              </tr>
+              <tr>
+                <td>El túnel no llega a conectar aunque el servicio está activo</td>
+                <td>Un cortafuegos bloquea la salida por el puerto 7844</td>
+                <td>Permitir la salida TCP y UDP 7844 hacia Cloudflare (sección 13)</td>
+              </tr>
+              <tr>
+                <td>No se puede crear la ruta porque el nombre ya existe</td>
+                <td>Hay un registro DNS previo con ese subdominio</td>
+                <td>Borrar el registro anterior o elegir otro subdominio (sección 7)</td>
+              </tr>
+              <tr>
+                <td>Al abrir la web aparece <em>Unable to find your Access application!</em></td>
+                <td>La opción de autenticación instantánea estaba activada, o la aplicación se acababa de crear</td>
+                <td>Desactivar <strong>Aplicar autenticación instantánea</strong>, esperar un minuto y abrir la web, no la URL larga de inicio de sesión (sección 8)</td>
+              </tr>
+              <tr>
+                <td>El código de acceso no llega</td>
+                <td>El correo no cumple ninguna política de permitir, o el mensaje está en spam</td>
+                <td>Revisar la política; por diseño, la página dice que ha enviado el código aunque no lo haga (sección 8)</td>
+              </tr>
+              <tr>
+                <td>El código aparece como ya utilizado sin haberlo introducido</td>
+                <td>Una herramienta de seguridad del correo abre los enlaces de los mensajes y consume el código</td>
+                <td>Pedir un código nuevo y añadir <code class="inline">noreply@notify.cloudflare.com</code> a la lista de remitentes de confianza</td>
+              </tr>
+              <tr>
+                <td>Un cambio en la política no parece aplicarse</td>
+                <td>El navegador conserva la sesión de Access anterior, que dura 24 horas</td>
+                <td>Probar siempre en una ventana de incógnito nueva (sección 11)</td>
+              </tr>
+              <tr>
+                <td>Al cambiar el dominio del equipo aparece <em>Este dominio de autenticación ya se reclamó</em></td>
+                <td>Ese nombre lo usa otra organización, a menudo otra cuenta propia</td>
+                <td>En la cuenta que lo tiene, cambiarlo por un nombre temporal y después asignarlo en la nueva. Nunca borrar la organización de origen: el nombre quedaría bloqueado para siempre</td>
+              </tr>
+              <tr>
+                <td>En el tercer escalón se deniega el acceso desde el equipo con el cliente instalado</td>
+                <td>El cliente está inscrito en otra organización, desconectado o en un modo que no pasa el tráfico por Gateway</td>
+                <td>Comprobar en el cliente la organización y el modo <strong>Tráfico y DNS</strong>, y volver a inscribirlo con <code class="inline">NOMBRE_EQUIPO</code> si hace falta (sección 9)</td>
+              </tr>
+              <tr>
+                <td>Cualquiera con el cliente gratuito supera el control de dispositivo</td>
+                <td>Se usó la comprobación <strong>Warp</strong> en lugar de <strong>Gateway</strong></td>
+                <td>Cambiar el requisito de la política al selector <strong>Gateway</strong> (sección 9)</td>
+              </tr>
+              <tr>
+                <td>El logotipo no aparece en la página de inicio de sesión</td>
+                <td>La imagen está detrás de Access o en una URL que no es pública</td>
+                <td>Alojar el logotipo en una dirección pública fuera de la aplicación protegida (sección 10)</td>
+              </tr>
+              <tr>
+                <td>El token del túnel ha quedado visible en una captura o un vídeo</td>
+                <td>Se copió el comando de instalación sin ocultarlo</td>
+                <td>Tratarlo como una contraseña comprometida: eliminar el túnel y crear uno nuevo (sección 2)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="desmontar">
+        <h2>15. Desmontar el laboratorio</h2>
+        <p>Para repetir la práctica desde cero conviene borrar en orden, de modo que no queden conectores huérfanos ni registros DNS apuntando a un túnel que ya no existe.</p>
+        <ol>
+          <li>Borrar la aplicación en <strong>Controles de Access › Aplicaciones</strong> y después la política en <strong>Controles de Access › Políticas</strong>.</li>
+          <li>Quitar el servicio en el servidor, antes de borrar el túnel.</li>
+          <li>Borrar el túnel en <strong>Conexión de red › Tunnels</strong> y comprobar que ha desaparecido el registro DNS del subdominio.</li>
+          <li>Si se quiere repetir también su alta, borrar One-time PIN en <strong>Integraciones › Proveedores de identidad</strong>.</li>
+        </ol>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Desinstalar cloudflared del servidor</div>
+            <button class="copy-btn" data-copy-target="cmd-16">Copiar</button>
+          </div>
+          <pre id="cmd-16">sudo cloudflared service uninstall
+sudo apt remove --purge -y cloudflared
+sudo rm -f /etc/apt/sources.list.d/cloudflared.list /usr/share/keyrings/cloudflare*.gpg
+sudo rm -rf /etc/cloudflared
+sudo apt update</pre>
+        </div>
+        <div class="note">No borres la política de permisos de inscripción de dispositivos, las comprobaciones de postura ni los perfiles de dispositivo si se usan para otras prácticas. Los registros de Access no se pueden borrar: si vas a grabar o documentar la repetición, filtra por la hora de las pruebas.</div>
+      </section>
+
+      <section class="card" id="ampliacion">
+        <h2>16. Notas de ampliación</h2>
+        <p>El montaje de esta guía cubre la publicación y protección de un servicio web en un único servidor. Para un despliegue completo conviene ampliar con:</p>
+        <ul>
+          <li><strong>Réplicas del conector</strong> en una segunda máquina con el mismo token, de modo que el servicio siga disponible si el servidor principal se reinicia o falla.</li>
+          <li><strong>Integración con el proveedor de identidad corporativo</strong>, como Microsoft Entra ID o Google Workspace, para que el acceso dependa de los grupos y de las altas y bajas de la organización y no de una lista de correos mantenida a mano.</li>
+          <li><strong>Comprobaciones de postura adicionales</strong> sobre el dispositivo, como cifrado de disco, cortafuegos activo o versión mínima del sistema operativo.</li>
+          <li><strong>Destinos privados</strong> para administrar servidores por SSH o escritorio remoto a través del mismo túnel, sin VPN y sin exponer esos servicios.</li>
+          <li><strong>Envío de los registros de Access al SIEM</strong> de la organización, por ejemplo Wazuh, para conservar el histórico y correlacionar los accesos con el resto de eventos de la infraestructura.</li>
+          <li><strong>Credenciales de servicio</strong> para que procesos automáticos, como un sistema de monitorización o una integración, puedan acceder a la aplicación sin intervención humana y sin abrir excepciones.</li>
+        </ul>
+      </section>
+
+      <footer>
+        <p style="margin: 0 0 6px;">Guía técnica para publicar un servicio web alojado en Ubuntu Server 26.04 mediante Cloudflare Tunnel, sin abrir puertos en el router ni exponer la dirección IP del servidor, y protegerlo con Cloudflare Access en tres escalones: acceso abierto, acceso por correo con código de un solo uso y acceso limitado a dispositivos inscritos en la organización.</p>
+        <p style="margin: 0; opacity: .75;">&copy; <span id="anio-actual">2026</span> Clockwork Computer. Todos los derechos reservados. Contenido educativo de libre consulta; su reproducción total o parcial en otros sitios requiere autorización previa.</p>
+      </footer>
+    </div>
+  </div>
+</main>
+
+<script>
+  async function copyText(text, button) {
+    try {
+      await navigator.clipboard.writeText(text);
+      const original = button.textContent;
+      button.textContent = 'Copiado';
+      button.classList.add('copied');
+      setTimeout(() => {
+        button.textContent = original;
+        button.classList.remove('copied');
+      }, 1400);
+    } catch (err) {
+      alert('No se pudo copiar automáticamente.');
+    }
+  }
+
+  document.querySelectorAll('.copy-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      const targetId = button.getAttribute('data-copy-target');
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      copyText(target.innerText.trim(), button);
+    });
+  });
+
+  const anioEl = document.getElementById('anio-actual');
+  if (anioEl) anioEl.textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
