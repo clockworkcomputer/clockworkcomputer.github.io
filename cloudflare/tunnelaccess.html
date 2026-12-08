@@ -173,7 +173,6 @@
             <tbody>
               <tr><td><code class="inline">IP_UBUNTU</code></td><td>Dirección IP local del servidor Ubuntu</td><td><code class="inline">ip -br a</code> en el servidor</td><td>La IP del laboratorio</td></tr>
               <tr><td><code class="inline">USUARIO_UBUNTU</code></td><td>Usuario con permisos de <code class="inline">sudo</code> en el servidor</td><td>El creado durante la instalación</td><td>El del laboratorio</td></tr>
-              <tr><td><code class="inline">PUERTO_LOCAL</code></td><td>Puerto en el que Nginx escucha, solo en la propia máquina</td><td>Lo eliges tú</td><td><code class="inline">8080</code></td></tr>
               <tr><td><code class="inline">DOMINIO</code></td><td>Dominio propio gestionado en Cloudflare</td><td>El que añades a Cloudflare (sección 4)</td><td><code class="inline">clockworkcomputer.com</code></td></tr>
               <tr><td><code class="inline">SUBDOMINIO</code></td><td>Nombre con el que se publicará la web</td><td>Lo eliges tú</td><td><code class="inline">web</code></td></tr>
               <tr><td><code class="inline">NOMBRE_TUNEL</code></td><td>Nombre del túnel en el panel, normalmente el de la máquina donde corre el conector</td><td>Lo eliges tú (sección 6)</td><td><code class="inline">ubuntu-lab</code></td></tr>
@@ -183,6 +182,7 @@
             </tbody>
           </table>
         </div>
+        <div class="info">Todos los comandos usan el puerto <code class="inline">8080</code> para la web local. Puedes usar cualquier otro puerto libre; si lo cambias, hazlo en los tres sitios donde aparece: el sitio de Nginx (sección 5), las comprobaciones con <code class="inline">curl</code> y <code class="inline">ssh</code>, y la URL del servicio de la aplicación publicada (sección 7).</div>
         <div class="note">El token del túnel es una <strong>credencial</strong>, no un identificador: quien lo tenga puede conectar su propia máquina a tu túnel y servir contenido en tu dominio. Trátalo como una contraseña, no lo pegues en capturas ni en vídeos sin difuminar, y si se expone, elimina el túnel y crea otro.</div>
       </section>
 
@@ -214,7 +214,7 @@
           cloudflared  (servicio de systemd)
                   |
                   v
-          Nginx en 127.0.0.1:PUERTO_LOCAL</pre>
+          Nginx en 127.0.0.1:8080</pre>
         </div>
         <div class="info">Fíjate en que Nginx escucha en <code class="inline">127.0.0.1</code>, no en todas las interfaces. Eso significa que ni siquiera los equipos de la red local pueden abrir la web: el único camino para llegar a ella es el túnel, y por tanto el único camino pasa por los controles de Access. Es la diferencia entre <em>poner un filtro delante</em> de un servicio y <em>hacer imposible esquivarlo</em>.</div>
         <div class="note">El registro DNS del subdominio no apunta a la IP del servidor, sino al propio túnel. Una consulta DNS desde fuera devuelve direcciones de Cloudflare, de modo que la dirección real de la conexión del laboratorio no aparece en ningún sitio.</div>
@@ -308,7 +308,7 @@ EOF</pre>
           </div>
           <pre id="cmd-4">sudo tee /etc/nginx/sites-available/web &gt;/dev/null &lt;&lt;'EOF'
 server {
-    listen 127.0.0.1:PUERTO_LOCAL;
+    listen 127.0.0.1:8080;
     server_name _;
     root /var/www/web;
     index index.html;
@@ -330,9 +330,9 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</pre>
             <button class="copy-btn" data-copy-target="cmd-5">Copiar</button>
           </div>
           <pre id="cmd-5">sudo ss -tlnp | grep nginx
-curl -I http://127.0.0.1:PUERTO_LOCAL</pre>
+curl -I http://127.0.0.1:8080</pre>
         </div>
-        <div class="ok">La salida de <code class="inline">ss</code> debe mostrar Nginx únicamente en <code class="inline">127.0.0.1:PUERTO_LOCAL</code>, y <code class="inline">curl</code> debe devolver <code class="inline">HTTP/1.1 200 OK</code>. Si desde otro equipo de la red intentas abrir <code class="inline">http://IP_UBUNTU:PUERTO_LOCAL</code>, la conexión falla: la web existe, pero solo para el propio servidor.</div>
+        <div class="ok">La salida de <code class="inline">ss</code> debe mostrar Nginx únicamente en <code class="inline">127.0.0.1:8080</code>, y <code class="inline">curl</code> debe devolver <code class="inline">HTTP/1.1 200 OK</code>. Si desde otro equipo de la red intentas abrir <code class="inline">http://IP_UBUNTU:8080</code>, la conexión falla: la web existe, pero solo para el propio servidor.</div>
         <h3>Ver la web desde tu equipo sin abrir nada: un túnel SSH</h3>
         <p>Para comprobar cómo se ve la página antes de publicarla, se puede usar un reenvío de puerto por SSH. La conexión SSH lleva el puerto local de tu equipo hasta el <code class="inline">127.0.0.1</code> del servidor, de modo que el navegador accede a la web como si estuviera dentro de la máquina:</p>
         <div class="cmd">
@@ -340,9 +340,9 @@ curl -I http://127.0.0.1:PUERTO_LOCAL</pre>
             <div class="cmd-title">Desde tu equipo (Windows, macOS o Linux)</div>
             <button class="copy-btn" data-copy-target="cmd-6">Copiar</button>
           </div>
-          <pre id="cmd-6">ssh -L PUERTO_LOCAL:127.0.0.1:PUERTO_LOCAL USUARIO_UBUNTU@IP_UBUNTU</pre>
+          <pre id="cmd-6">ssh -L 8080:127.0.0.1:8080 USUARIO_UBUNTU@IP_UBUNTU</pre>
         </div>
-        <div class="info">Mientras esa sesión SSH esté abierta, <code class="inline">http://localhost:PUERTO_LOCAL</code> en tu navegador muestra la web del servidor. Es, en pequeño, la misma idea que Cloudflare Tunnel: el servicio sigue sin estar expuesto y se llega a él a través de un canal que se establece desde fuera hacia dentro con autenticación. La diferencia es que el túnel SSH es personal y temporal, y el de Cloudflare es permanente y sirve a cualquier visitante autorizado.</div>
+        <div class="info">Mientras esa sesión SSH esté abierta, <code class="inline">http://localhost:8080</code> en tu navegador muestra la web del servidor. Es, en pequeño, la misma idea que Cloudflare Tunnel: el servicio sigue sin estar expuesto y se llega a él a través de un canal que se establece desde fuera hacia dentro con autenticación. La diferencia es que el túnel SSH es personal y temporal, y el de Cloudflare es permanente y sirve a cualquier visitante autorizado.</div>
       </section>
 
       <section class="card" id="paso-tunel">
@@ -402,7 +402,7 @@ journalctl -u cloudflared -n 20 --no-pager</pre>
             <div class="cmd-title">Túnel temporal con una URL aleatoria de trycloudflare.com</div>
             <button class="copy-btn" data-copy-target="cmd-quick">Copiar</button>
           </div>
-          <pre id="cmd-quick">cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL</pre>
+          <pre id="cmd-quick">cloudflared tunnel --url http://127.0.0.1:8080</pre>
         </div>
         <div class="ok">En la salida aparece un recuadro con una dirección del tipo <code class="inline">https://palabras-aleatorias.trycloudflare.com</code>. Al abrirla desde cualquier equipo se ve la web. Al pulsar <code class="inline">Ctrl+C</code> la dirección deja de funcionar, y si se vuelve a lanzar el comando la dirección es otra. Entre los mensajes aparece una línea que menciona <code class="inline">config.yml</code>: es inofensiva, cloudflared solo indica que no ha encontrado un fichero de configuración.</div>
         <div class="info">Sirve para pruebas o para enseñar algo a alguien durante un rato, no para un servicio estable: la dirección cambia en cada arranque, depende de que la terminal siga abierta y no tiene garantía de disponibilidad. Para tener una dirección propia y permanente, y poder protegerla con Access, se publica con el dominio en la sección siguiente. Las limitaciones y la opción <code class="inline">--allowed-mail</code> para restringirlo a unos correos se detallan en la sección 12.</div>
@@ -416,7 +416,7 @@ journalctl -u cloudflared -n 20 --no-pager</pre>
           <li>Pulsa <strong>Añadir ruta</strong> y elige <strong>Aplicación publicada</strong>.</li>
           <li>En <strong>Subdominio</strong> escribe <code class="inline">SUBDOMINIO</code> y en <strong>Dominio</strong> elige <code class="inline">DOMINIO</code>. El panel muestra el nombre de host completo.</li>
           <li>Deja la <strong>Ruta</strong> vacía para publicar toda la web.</li>
-          <li>En <strong>URL del servicio</strong> escribe <code class="inline">http://127.0.0.1:PUERTO_LOCAL</code> y pulsa <strong>Agregar ruta</strong>.</li>
+          <li>En <strong>URL del servicio</strong> escribe <code class="inline">http://127.0.0.1:8080</code> y pulsa <strong>Agregar ruta</strong>.</li>
         </ol>
         <div class="warning">La URL del servicio debe empezar por <code class="inline">http://</code> y no por <code class="inline">https://</code>. Nginx sirve la web sin cifrado en el puerto local; si se indica <code class="inline">https://</code>, cloudflared intenta negociar TLS con un servicio que no lo habla y el visitante recibe un error 502. El visitante sigue navegando por HTTPS, porque el certificado lo presenta Cloudflare; el tramo entre cloudflared y Nginx no sale de la máquina.</div>
         <div class="info">La pantalla actual ya no tiene un desplegable de tipo de servicio: el protocolo va dentro de la propia URL. Se usa <code class="inline">127.0.0.1</code> en lugar de <code class="inline">localhost</code> para que coincida exactamente con la dirección en la que escucha Nginx y no haya dudas entre IPv4 e IPv6.</div>
@@ -553,10 +553,10 @@ nslookup SUBDOMINIO.DOMINIO</pre>
           </div>
           <pre id="cmd-13">systemctl is-active nginx cloudflared
 sudo ss -tlnp | grep -E 'nginx|cloudflared'
-curl -sI http://127.0.0.1:PUERTO_LOCAL | head -1
+curl -sI http://127.0.0.1:8080 | head -1
 journalctl -u cloudflared -n 20 --no-pager</pre>
         </div>
-        <div class="ok">Los dos servicios deben estar activos. Nginx escucha solo en <code class="inline">127.0.0.1:PUERTO_LOCAL</code>, y cloudflared no aparece escuchando en ningún puerto público: solo abre conexiones salientes. Si la web responde en local y el túnel está conectado, cualquier problema restante está en la configuración del panel, no en el servidor.</div>
+        <div class="ok">Los dos servicios deben estar activos. Nginx escucha solo en <code class="inline">127.0.0.1:8080</code>, y cloudflared no aparece escuchando en ningún puerto público: solo abre conexiones salientes. Si la web responde en local y el túnel está conectado, cualquier problema restante está en la configuración del panel, no en el servidor.</div>
         <p>Las decisiones de Access quedan registradas en <strong>Zero Trust › Percepciones › Registros</strong>. Cada intento de acceso muestra el correo, la aplicación, la decisión, la dirección IP de origen y el país, de modo que se puede confirmar qué política ha intervenido en lugar de deducirlo del comportamiento.</p>
         <div class="note">La sesión de Access dura 24 horas por defecto. Si cambias una política y quieres comprobar su efecto, usa siempre una ventana de incógnito nueva; si no, el navegador conserva la sesión anterior y parece que el cambio no se aplica.</div>
       </section>
@@ -571,7 +571,7 @@ journalctl -u cloudflared -n 20 --no-pager</pre>
             <div class="cmd-title">Túnel temporal sin cuenta ni dominio</div>
             <button class="copy-btn" data-copy-target="cmd-14">Copiar</button>
           </div>
-          <pre id="cmd-14">cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL</pre>
+          <pre id="cmd-14">cloudflared tunnel --url http://127.0.0.1:8080</pre>
         </div>
         <p>Desde la versión 2026.9.2 de cloudflared se puede limitar a unos correos concretos, que reciben un código por correo sin necesitar cuenta de Cloudflare:</p>
         <div class="cmd">
@@ -579,11 +579,11 @@ journalctl -u cloudflared -n 20 --no-pager</pre>
             <div class="cmd-title">Túnel temporal protegido por correo</div>
             <button class="copy-btn" data-copy-target="cmd-15">Copiar</button>
           </div>
-          <pre id="cmd-15">cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail CORREO_PERMITIDO
+          <pre id="cmd-15">cloudflared tunnel --url http://127.0.0.1:8080 --allowed-mail CORREO_PERMITIDO
 
 # Varios correos o un dominio entero
-cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail 'uno@ejemplo.com,dos@ejemplo.com'
-cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail '*@ejemplo.com'</pre>
+cloudflared tunnel --url http://127.0.0.1:8080 --allowed-mail 'uno@ejemplo.com,dos@ejemplo.com'
+cloudflared tunnel --url http://127.0.0.1:8080 --allowed-mail '*@ejemplo.com'</pre>
         </div>
         <div class="warning">Los Quick Tunnels están pensados para pruebas y demostraciones. La dirección cambia cada vez que se crea el túnel, deja de funcionar al detener el proceso, no tiene garantía de disponibilidad, admite un número limitado de peticiones simultáneas y no admite Server-Sent Events. Para cambiar los correos autorizados hay que detenerlo y crear uno nuevo.</div>
         <h3>Destinos privados, para sustituir la VPN</h3>
@@ -598,7 +598,7 @@ cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail '*@ejemplo
             <tbody>
               <tr><td>TCP y UDP 7844</td><td>cloudflared</td><td>Servidor &rarr; Cloudflare</td><td>Conexiones del túnel, por QUIC o HTTP/2</td></tr>
               <tr><td>TCP 443</td><td>cloudflared y apt</td><td>Servidor &rarr; Cloudflare</td><td>Registro del conector, descarga del paquete y actualizaciones</td></tr>
-              <tr><td>TCP 127.0.0.1:PUERTO_LOCAL</td><td>Nginx</td><td>Solo en la propia máquina</td><td>La web, accesible únicamente para cloudflared y los procesos locales</td></tr>
+              <tr><td>TCP 127.0.0.1:8080</td><td>Nginx</td><td>Solo en la propia máquina</td><td>La web, accesible únicamente para cloudflared y los procesos locales</td></tr>
               <tr><td>TCP 443</td><td>Navegador del visitante</td><td>Visitante &rarr; Cloudflare</td><td>HTTPS con el certificado de Cloudflare, donde se aplica Access</td></tr>
               <tr><td>UDP 443</td><td>Cloudflare One Client</td><td>Equipo &rarr; Cloudflare</td><td>Túnel del agente, solo para el paso opcional de la sección 9</td></tr>
               <tr><td>&mdash;</td><td>Router del laboratorio</td><td>Entrada</td><td><strong>Ningún puerto abierto ni redirigido</strong></td></tr>
@@ -617,7 +617,7 @@ cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail '*@ejemplo
               <tr>
                 <td>La web devuelve un error 502 Bad Gateway</td>
                 <td>La URL del servicio empieza por <code class="inline">https://</code>, el puerto no es el de Nginx o Nginx está detenido</td>
-                <td>Usar <code class="inline">http://127.0.0.1:PUERTO_LOCAL</code> y comprobar en el servidor que <code class="inline">curl</code> responde (secciones 5 y 7)</td>
+                <td>Usar <code class="inline">http://127.0.0.1:8080</code> y comprobar en el servidor que <code class="inline">curl</code> responde (secciones 5 y 7)</td>
               </tr>
               <tr>
                 <td>La web devuelve el error 1033 de Cloudflare</td>
