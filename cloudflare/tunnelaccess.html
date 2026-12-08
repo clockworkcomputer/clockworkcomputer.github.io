@@ -276,7 +276,7 @@
           <pre id="cmd-1">sudo apt update &amp;&amp; sudo apt install -y nginx
 sudo mkdir -p /var/www/web</pre>
         </div>
-        <p>La página puede ser la que quieras publicar. Si ya tienes un <code class="inline">index.html</code>, ábrelo con un editor y pega su contenido; si no, este ejemplo mínimo sirve para la práctica:</p>
+        <p>La página puede ser la que quieras publicar. Si ya tienes un <code class="inline">index.html</code>, ábrelo con un editor y pega su contenido; si no, puedes usar la página de ejemplo del vídeo. Muestra en la parte inferior el nombre con el que se ha abierto, lo que permite ver de un vistazo si llegas por el túnel SSH, por el túnel temporal o por tu dominio:</p>
         <div class="cmd">
           <div class="cmd-head">
             <div class="cmd-title">Opción A: pegar tu propia web</div>
@@ -286,16 +286,24 @@ sudo mkdir -p /var/www/web</pre>
         </div>
         <div class="cmd">
           <div class="cmd-head">
-            <div class="cmd-title">Opción B: página de ejemplo</div>
+            <div class="cmd-title">Opción B: página de ejemplo de Clockwork Computer</div>
             <button class="copy-btn" data-copy-target="cmd-3">Copiar</button>
           </div>
           <pre id="cmd-3">sudo tee /var/www/web/index.html &gt;/dev/null &lt;&lt;'EOF'
 &lt;!DOCTYPE html&gt;
 &lt;html lang="es"&gt;
-&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;Publicada con Cloudflare Tunnel&lt;/title&gt;&lt;/head&gt;
-&lt;body style="font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:15vh"&gt;
-  &lt;h1&gt;Publicada con Cloudflare Tunnel&lt;/h1&gt;
-  &lt;p&gt;Este servidor no tiene ningún puerto abierto en el router.&lt;/p&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+  &lt;title&gt;Clockwork Computer · Cloudflare Tunnel&lt;/title&gt;
+&lt;/head&gt;
+&lt;body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:sans-serif;background:#0b0b0b;color:#eee;text-align:center;padding:20px;box-sizing:border-box"&gt;
+  &lt;img src="https://blogger.googleusercontent.com/img/a/AVvXsEjuquj9lFaN9zfg8H5FofNIUKAHWWRiOUbDhHragpU14TfF6RYKxb5w62mfAClxDkDrzCMAilRatibcoWFbuqMnXMBh30p_sfbxp4D2gUny70NbjyHLrs42VXeBB4Qtc8NovIS_DqIU5iq3dMMx1TuNZkW70MeW8Ryemwk_tDv6iKZi9ngKfaskUG1yCWo=w400" alt="Clockwork Computer" width="180" style="border-radius:24px"&gt;
+  &lt;h1 style="margin:12px 0 0;color:#ff7a00;letter-spacing:3px"&gt;CLOCKWORK COMPUTER&lt;/h1&gt;
+  &lt;h2 style="margin:0;font-weight:400;color:#ffb067"&gt;Publicada con Cloudflare Tunnel · cloudflared&lt;/h2&gt;
+  &lt;p style="margin:6px 0 0;color:#b9b9b9"&gt;Este servidor no tiene ningún puerto abierto en el router.&lt;/p&gt;
+  &lt;p style="margin:0;font-family:monospace;color:#888"&gt;Estás en: &lt;span id="host"&gt;&lt;/span&gt;&lt;/p&gt;
+  &lt;script&gt;document.getElementById('host').textContent = location.hostname;&lt;/script&gt;
 &lt;/body&gt;
 &lt;/html&gt;
 EOF</pre>
