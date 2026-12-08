@@ -125,8 +125,8 @@
       </a>
       <div>
         <h1>Cloudflare Tunnel y Access en Ubuntu Server 26.04: publicar una web sin abrir puertos y protegerla con Zero Trust</h1>
-        <div class="brand">Conexión solo de salida con cloudflared, control de acceso por identidad con un código de un solo uso y, como último escalón, exigencia de un dispositivo de la organización</div>
-        <p class="subtitle">Guía técnica para publicar en Internet un servicio web que solo escucha en la propia máquina, sin redirigir puertos en el router ni exponer la dirección IP del servidor, y para controlar después quién puede abrirlo en tres escalones: abierto a todo el mundo, limitado a unos correos concretos y limitado a esos correos desde un equipo inscrito en la organización.</p>
+        <div class="brand">Conexión solo de salida con cloudflared, control de acceso por identidad con un código de un solo uso y, de forma opcional, exigencia de un dispositivo de la organización</div>
+        <p class="subtitle">Guía técnica para publicar en Internet un servicio web que solo escucha en la propia máquina, sin redirigir puertos en el router ni exponer la dirección IP del servidor, y para controlar después quién puede abrirlo: primero abierto a todo el mundo, después limitado a unos correos concretos y, como paso opcional para quien siguió la práctica anterior, limitado a esos correos desde un equipo inscrito en la organización.</p>
       </div>
     </div>
   </div>
@@ -144,7 +144,7 @@
       <a href="#paso-tunel">6. Crear el túnel e instalar cloudflared</a>
       <a href="#paso-publicar">7. Escalón 1: publicar la web</a>
       <a href="#paso-access">8. Escalón 2: acceso por correo</a>
-      <a href="#paso-dispositivo">9. Escalón 3: exigir el dispositivo</a>
+      <a href="#paso-dispositivo">9. Opcional: exigir el dispositivo</a>
       <a href="#paso-login">10. Personalizar el inicio de sesión</a>
       <a href="#paso-verificar">11. Verificación y registros</a>
       <a href="#sin-dominio">12. ¿Y si no tengo dominio?</a>
@@ -160,8 +160,8 @@
         <h2>1. Introducción</h2>
         <p>Publicar un servicio propio en Internet se ha hecho tradicionalmente abriendo un puerto en el router y redirigiéndolo al servidor. Ese enfoque tiene tres problemas que conviene tener claros. El primero es que el servidor queda <strong>expuesto directamente</strong>: cualquiera puede conectarse a él, y en cuestión de minutos empieza a recibir escaneos automatizados. El segundo es que la <strong>dirección IP real</strong> queda a la vista y puede atacarse sin pasar por ninguna protección intermedia. El tercero es que muchas conexiones domésticas y de oficina ni siquiera lo permiten, porque el proveedor aplica CGNAT y la dirección pública no es exclusiva del cliente.</p>
         <p><strong>Cloudflare Tunnel</strong> invierte la dirección de la conexión. En lugar de que Internet entre hasta el servidor, un pequeño conector llamado <strong>cloudflared</strong> que se ejecuta en el propio servidor abre conexiones <em>salientes</em> hacia la red de Cloudflare y las mantiene. Cuando un visitante pide la web, Cloudflare le devuelve la respuesta a través de ese túnel ya establecido. El router no tiene ningún puerto abierto, la IP del servidor no aparece en ningún registro DNS y el servicio puede seguir escuchando únicamente en la propia máquina.</p>
-        <p>Publicar no es lo mismo que proteger, y por eso la guía añade <strong>Cloudflare Access</strong>, el componente de Zero Trust que decide quién puede abrir cada aplicación antes de que la petición llegue al túnel. Se construye en tres escalones para que se vea con claridad qué aporta cada uno: primero la web abierta a todo el mundo, después limitada a unos correos concretos que se validan con un código de un solo uso, y por último limitada a esos correos <strong>solo desde equipos inscritos en la organización</strong>.</p>
-        <div class="info">Esta práctica es la continuación de la guía de <a href="https://docs.clockworkcomputer.com/cloudflare/oneclient.html" target="_blank" rel="noopener noreferrer">Cloudflare One en Windows 11</a>, que trataba el tráfico de <strong>salida</strong> de los equipos con Cloudflare Gateway. Aquí se trata la <strong>entrada</strong>: cómo llegan los usuarios a un servicio propio. El tercer escalón une las dos partes, porque utiliza el agente de Cloudflare One instalado en el equipo como prueba de que el dispositivo pertenece a la organización.</div>
+        <p>Publicar no es lo mismo que proteger, y por eso la guía añade <strong>Cloudflare Access</strong>, el componente de Zero Trust que decide quién puede abrir cada aplicación antes de que la petición llegue al túnel. Se construye por escalones para que se vea con claridad qué aporta cada uno: primero la web abierta a todo el mundo y después limitada a unos correos concretos que se validan con un código de un solo uso. Como paso opcional, se puede limitar además a esos correos <strong>solo desde equipos inscritos en la organización</strong>.</p>
+        <div class="info">Esta práctica es la continuación de la guía de <a href="https://docs.clockworkcomputer.com/cloudflare/oneclient.html" target="_blank" rel="noopener noreferrer">Cloudflare One en Windows 11</a>, que trataba el tráfico de <strong>salida</strong> de los equipos con Cloudflare Gateway. Aquí se trata la <strong>entrada</strong>: cómo llegan los usuarios a un servicio propio. El paso opcional de la sección 9 une las dos partes, porque utiliza el agente de Cloudflare One instalado en aquel Windows 11 como prueba de que el dispositivo pertenece a la organización. No aparece en el vídeo: está documentado aquí para quien tenga ya ese equipo preparado.</div>
       </section>
 
       <section class="card" id="variables">
@@ -204,7 +204,7 @@
      |   DNS:     SUBDOMINIO  ->  registro tipo Tunel|
      |   Access:  1) abierto                         |
      |            2) correo + codigo de un solo uso  |
-     |            3) correo + dispositivo (Gateway)  |
+     |            3) opcional: correo + dispositivo  |
      +-----------------------------------------------+
                   ^
                   |  conexiones SALIENTES iniciadas por cloudflared
@@ -227,7 +227,7 @@
           <li><strong>Cloudflare One (Zero Trust) activado</strong> en la cuenta. El plan gratuito incluye hasta 50 usuarios y cuesta 0 €, pero para activarlo <strong>hay que registrar una tarjeta bancaria</strong>. Los pasos están más abajo.</li>
           <li>Un servidor con <strong>Ubuntu Server 26.04</strong>, salida a Internet y un usuario con permisos de <code class="inline">sudo</code>.</li>
           <li>Acceso por SSH al servidor desde tu equipo, para copiar la web y para comprobarla en local.</li>
-          <li>Para el tercer escalón, un equipo con el <strong>Cloudflare One Client</strong> instalado, que se inscribirá en la organización.</li>
+          <li>Solo para el paso opcional de la sección 9, un equipo con el <strong>Cloudflare One Client</strong>, como el Windows 11 de la práctica anterior.</li>
         </ul>
         <div class="info">Sin dominio propio solo es posible un túnel temporal con una dirección aleatoria de <code class="inline">trycloudflare.com</code>, pensado para pruebas, o el acceso a destinos privados desde equipos con el Cloudflare One Client. Las dos alternativas se explican en la sección 12; el resto de la guía da por hecho que tienes un dominio en Cloudflare.</div>
 
@@ -263,7 +263,6 @@
         </ol>
         <div class="note">Elige el nombre del equipo con criterio: aparece en la dirección de inicio de sesión que ven los usuarios y es el que se escribe al inscribir cada dispositivo. Se puede cambiar más adelante en <strong>Zero Trust › Configuración › Dominio del equipo</strong>, pero obliga a actualizar los proveedores de identidad y el cliente de todos los equipos inscritos.</div>
         <div class="info">Cada usuario que inicia sesión en una aplicación de Access o inscribe un dispositivo ocupa uno de los puestos del plan. En <strong>Zero Trust › Configuración › Controles de administrador</strong> se puede configurar que los usuarios inactivos dejen de contar pasado un tiempo, algo útil en laboratorios donde se prueban muchos correos.</div>
-        <div class="warning">El panel de Cloudflare avisa de que hay que actualizar el Cloudflare One Client a la última versión estable en todas las plataformas, por un problema con certificados de terceros comprometidos publicado en su blog el 20 de octubre de 2026. Antes del tercer escalón, comprueba que el cliente del equipo está actualizado.</div>
       </section>
 
       <section class="card" id="paso-web">
@@ -469,8 +468,10 @@ nslookup SUBDOMINIO.DOMINIO</pre>
       </section>
 
       <section class="card" id="paso-dispositivo">
-        <h2>9. Escalón 3: exigir un dispositivo de la organización</h2>
-        <p>Con el escalón anterior, cualquiera que controle el correo autorizado puede abrir la aplicación desde cualquier equipo: el portátil de casa, el móvil o un ordenador público. El tercer escalón añade una condición sobre el <strong>dispositivo</strong>: el acceso solo se concede si la petición llega desde un equipo inscrito en la organización con el Cloudflare One Client y cuyo tráfico pasa por el Gateway de la organización.</p>
+        <h2>9. Opcional: exigir un dispositivo de la organización</h2>
+        <div class="note">Este paso <strong>no aparece en el vídeo</strong>. Está pensado para quien siguió la práctica de <a href="https://docs.clockworkcomputer.com/cloudflare/oneclient.html" target="_blank" rel="noopener noreferrer">Cloudflare One en Windows 11</a> y tiene ya un equipo con el Cloudflare One Client y una organización de Zero Trust funcionando. Si no es tu caso, la práctica queda completa con la sección 8.</div>
+        <p>Con el escalón anterior, cualquiera que controle el correo autorizado puede abrir la aplicación desde cualquier equipo: el portátil de casa, el móvil o un ordenador público. Este paso añade una condición sobre el <strong>dispositivo</strong>: el acceso solo se concede si la petición llega desde un equipo inscrito en la organización con el Cloudflare One Client y cuyo tráfico pasa por el Gateway de la organización.</p>
+        <div class="warning">El panel de Cloudflare avisa de que hay que actualizar el Cloudflare One Client a la última versión estable en todas las plataformas, por un problema con certificados de terceros comprometidos publicado en su blog el 20 de octubre de 2026. Antes de seguir, actualiza el cliente del Windows 11.</div>
         <h3>Comprobación de postura</h3>
         <ol>
           <li>En <strong>Zero Trust › Componentes reutilizables › Comprobaciones de postura</strong>, revisa que exista la comprobación <strong>Gateway</strong>.</li>
@@ -480,16 +481,18 @@ nslookup SUBDOMINIO.DOMINIO</pre>
         <h3>Permitir la inscripción de dispositivos</h3>
         <ol>
           <li>En <strong>Zero Trust › Equipo y recursos › Dispositivos › Administración</strong>, abre <strong>Permisos de inscripción de dispositivos</strong> con <strong>Administrar</strong>.</li>
-          <li>Añade una política que permita inscribir equipos a <code class="inline">CORREO_PERMITIDO</code> o al dominio de correo de la organización.</li>
+          <li>Comprueba que la política de inscripción incluye <code class="inline">CORREO_PERMITIDO</code> o el dominio de correo de la organización. Si seguiste la práctica anterior, ya existe una regla de este tipo; basta con revisar qué correos permite.</li>
         </ol>
+        <div class="info">El equipo no se inscribe con la cuenta de usuario de Windows, sino con un <strong>correo</strong>: el que se escribe en la página de inicio de sesión que abre el cliente, y que tiene que estar permitido en esta regla de inscripción. Lo más sencillo es usar el mismo <code class="inline">CORREO_PERMITIDO</code> que en la aplicación. La cuenta local con la que se inicia sesión en Windows no interviene.</div>
         <h3>Inscribir el equipo</h3>
+        <p>Si el Windows 11 de la práctica anterior sigue inscrito y conectado en esta misma organización, basta con comprobarlo en las preferencias del cliente y puedes pasar al siguiente apartado. Si no, inscríbelo así:</p>
         <ol>
-          <li>Descarga el <strong>Cloudflare One Client</strong> desde <strong>Zero Trust › Configuración › Descargas</strong> e instálalo, o actualízalo si ya lo tienes.</li>
+          <li>En el Windows 11, actualiza el <strong>Cloudflare One Client</strong> o descárgalo desde <strong>Zero Trust › Configuración › Descargas</strong> si no lo tienes.</li>
           <li>En las preferencias del cliente, inicia sesión en Cloudflare Zero Trust con el nombre de equipo <code class="inline">NOMBRE_EQUIPO</code>.</li>
           <li>Se abre el navegador con la página de inicio de sesión de la organización. Autentícate con <code class="inline">CORREO_PERMITIDO</code> y el código que llega por correo.</li>
           <li>Comprueba que el cliente queda <strong>conectado</strong> y que su perfil está en modo <strong>Tráfico y DNS</strong>, que es el que hace pasar el tráfico por Gateway.</li>
         </ol>
-        <div class="warning">Un equipo solo puede estar inscrito en una organización a la vez. Si el cliente ya estaba inscrito en otra cuenta de Cloudflare, por ejemplo la de una práctica anterior, el equipo <strong>no superará</strong> la comprobación aunque aparezca conectado. En las preferencias del cliente se ve el nombre de la organización en la que está inscrito; si no es <code class="inline">NOMBRE_EQUIPO</code>, cierra la sesión y vuelve a inscribirlo.</div>
+        <div class="warning">Un equipo solo puede estar inscrito en una organización a la vez. Si el cliente está inscrito en otra cuenta de Cloudflare, o en esta misma con un nombre de equipo que después se cambió, el equipo <strong>no superará</strong> la comprobación aunque aparezca conectado. En las preferencias del cliente se ve el nombre de la organización en la que está inscrito; si no es <code class="inline">NOMBRE_EQUIPO</code>, cierra la sesión y vuelve a inscribirlo.</div>
         <h3>Añadir el requisito a la política</h3>
         <ol>
           <li>En <strong>Zero Trust › Controles de Access › Políticas</strong>, edita la política <code class="inline">Correos autorizados</code>.</li>
@@ -586,7 +589,7 @@ cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail '*@ejemplo
               <tr><td>TCP 443</td><td>cloudflared y apt</td><td>Servidor &rarr; Cloudflare</td><td>Registro del conector, descarga del paquete y actualizaciones</td></tr>
               <tr><td>TCP 127.0.0.1:PUERTO_LOCAL</td><td>Nginx</td><td>Solo en la propia máquina</td><td>La web, accesible únicamente para cloudflared y los procesos locales</td></tr>
               <tr><td>TCP 443</td><td>Navegador del visitante</td><td>Visitante &rarr; Cloudflare</td><td>HTTPS con el certificado de Cloudflare, donde se aplica Access</td></tr>
-              <tr><td>UDP 443</td><td>Cloudflare One Client</td><td>Equipo &rarr; Cloudflare</td><td>Túnel del agente para el tercer escalón</td></tr>
+              <tr><td>UDP 443</td><td>Cloudflare One Client</td><td>Equipo &rarr; Cloudflare</td><td>Túnel del agente, solo para el paso opcional de la sección 9</td></tr>
               <tr><td>&mdash;</td><td>Router del laboratorio</td><td>Entrada</td><td><strong>Ningún puerto abierto ni redirigido</strong></td></tr>
             </tbody>
           </table>
@@ -646,7 +649,7 @@ cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL --allowed-mail '*@ejemplo
                 <td>En la cuenta que lo tiene, cambiarlo por un nombre temporal y después asignarlo en la nueva. Nunca borrar la organización de origen: el nombre quedaría bloqueado para siempre</td>
               </tr>
               <tr>
-                <td>En el tercer escalón se deniega el acceso desde el equipo con el cliente instalado</td>
+                <td>En el paso opcional del dispositivo se deniega el acceso desde el equipo con el cliente instalado</td>
                 <td>El cliente está inscrito en otra organización, desconectado o en un modo que no pasa el tráfico por Gateway</td>
                 <td>Comprobar en el cliente la organización y el modo <strong>Tráfico y DNS</strong>, y volver a inscribirlo con <code class="inline">NOMBRE_EQUIPO</code> si hace falta (sección 9)</td>
               </tr>
@@ -707,7 +710,7 @@ sudo apt update</pre>
       </section>
 
       <footer>
-        <p style="margin: 0 0 6px;">Guía técnica para publicar un servicio web alojado en Ubuntu Server 26.04 mediante Cloudflare Tunnel, sin abrir puertos en el router ni exponer la dirección IP del servidor, y protegerlo con Cloudflare Access en tres escalones: acceso abierto, acceso por correo con código de un solo uso y acceso limitado a dispositivos inscritos en la organización.</p>
+        <p style="margin: 0 0 6px;">Guía técnica para publicar un servicio web alojado en Ubuntu Server 26.04 mediante Cloudflare Tunnel, sin abrir puertos en el router ni exponer la dirección IP del servidor, y protegerlo con Cloudflare Access para que solo puedan abrirlo los correos autorizados mediante un código de un solo uso y, de forma opcional, solo desde dispositivos inscritos en la organización.</p>
         <p style="margin: 0; opacity: .75;">&copy; <span id="anio-actual">2026</span> Clockwork Computer. Todos los derechos reservados. Contenido educativo de libre consulta; su reproducción total o parcial en otros sitios requiere autorización previa.</p>
       </footer>
     </div>
