@@ -395,6 +395,17 @@ journalctl -u cloudflared -n 20 --no-pager</pre>
         </div>
         <div class="ok">El servicio debe aparecer como <code class="inline">active (running)</code>, y en el registro deben verse varias líneas <code class="inline">Registered tunnel connection</code>, cada una hacia un centro de datos de Cloudflare. En el panel, el apartado <strong>Estado de la conexión</strong> detecta el conector y se activa <strong>Continuar</strong>. En la lista de túneles, el túnel aparece en <strong>Buen estado</strong>, con una réplica y la versión de cloudflared.</div>
         <div class="note">cloudflared se instala directamente en la máquina y no en un contenedor por tres motivos. Llega a <code class="inline">127.0.0.1</code> sin necesidad de configurar la red del contenedor en modo host, arranca solo con systemd y sus registros quedan en journald junto con los del resto del sistema. En un servidor que ya ejecuta sus servicios con Docker, el contenedor oficial es igual de válido.</div>
+        <h3>Prueba rápida antes de publicar: un túnel temporal</h3>
+        <p>Con cloudflared ya instalado se puede comprobar en un momento que la web es alcanzable desde Internet, sin dominio y sin tocar el panel. Este comando crea un <strong>túnel temporal distinto</strong> del que acabas de crear: no usa su token ni aparece en la lista de túneles.</p>
+        <div class="cmd">
+          <div class="cmd-head">
+            <div class="cmd-title">Túnel temporal con una URL aleatoria de trycloudflare.com</div>
+            <button class="copy-btn" data-copy-target="cmd-quick">Copiar</button>
+          </div>
+          <pre id="cmd-quick">cloudflared tunnel --url http://127.0.0.1:PUERTO_LOCAL</pre>
+        </div>
+        <div class="ok">En la salida aparece un recuadro con una dirección del tipo <code class="inline">https://palabras-aleatorias.trycloudflare.com</code>. Al abrirla desde cualquier equipo se ve la web. Al pulsar <code class="inline">Ctrl+C</code> la dirección deja de funcionar, y si se vuelve a lanzar el comando la dirección es otra. Entre los mensajes aparece una línea que menciona <code class="inline">config.yml</code>: es inofensiva, cloudflared solo indica que no ha encontrado un fichero de configuración.</div>
+        <div class="info">Sirve para pruebas o para enseñar algo a alguien durante un rato, no para un servicio estable: la dirección cambia en cada arranque, depende de que la terminal siga abierta y no tiene garantía de disponibilidad. Para tener una dirección propia y permanente, y poder protegerla con Access, se publica con el dominio en la sección siguiente. Las limitaciones y la opción <code class="inline">--allowed-mail</code> para restringirlo a unos correos se detallan en la sección 12.</div>
       </section>
 
       <section class="card" id="paso-publicar">
